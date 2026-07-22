@@ -3,6 +3,7 @@ import { z } from 'zod'
 
 const querySchema = z.object({
   q: z.string().trim().min(2).max(160),
+  destination: z.string().trim().min(2).max(160).optional(),
 })
 
 const nominatimSchema = z.array(
@@ -37,8 +38,8 @@ const geocodeState = (globalGeocodeState.__staylensGeocodeState ??= {
   lastRequestAt: 0,
 })
 
-async function geocodePlace(query: string) {
-  const cacheKey = query.toLocaleLowerCase()
+async function geocodePlace(query: string, destination?: string) {
+  const cacheKey = `${query}|${destination ?? ''}`.toLocaleLowerCase()
   const cached = geocodeState.cache.get(cacheKey)
   if (cached) return cached
 
@@ -47,12 +48,11 @@ async function geocodePlace(query: string) {
     if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay))
 
     const params = new URLSearchParams({
-      q: `${query}, Rome, Italy`,
+      q: destination ? `${query}, ${destination}` : query,
       format: 'jsonv2',
       limit: '5',
       addressdetails: '0',
       'accept-language': 'en',
-      viewbox: '12.2,42.1,12.8,41.6',
     })
     const response = await fetch(
       `https://nominatim.openstreetmap.org/search?${params.toString()}`,
@@ -87,8 +87,11 @@ export const Route = createFileRoute('/api/geocode')({
       GET: async ({ request }) => {
         try {
           const url = new URL(request.url)
-          const { q } = querySchema.parse({ q: url.searchParams.get('q') })
-          return Response.json({ places: await geocodePlace(q) })
+          const { q, destination } = querySchema.parse({
+            q: url.searchParams.get('q'),
+            destination: url.searchParams.get('destination') ?? undefined,
+          })
+          return Response.json({ places: await geocodePlace(q, destination) })
         } catch (error) {
           const message = error instanceof Error ? error.message : 'Place lookup failed.'
           return Response.json({ error: message }, { status: 400 })

@@ -104,6 +104,8 @@ export function HotelMap({
   const fittedRef = useRef(false)
   const placeKeyRef = useRef('')
   const [mapError, setMapError] = useState<string>()
+  const [selectedHotelId, setSelectedHotelId] = useState<string>()
+  const selectedHotel = hotels.find(({ id }) => id === selectedHotelId)
   hotelsRef.current = hotels
   placesRef.current = places
 
@@ -201,17 +203,11 @@ export function HotelMap({
           map.on('click', 'hotel-points', (event) => {
             const feature = event.features?.[0]
             if (!feature || feature.geometry.type !== 'Point') return
-            const popupContent = document.createElement('div')
-            popupContent.className = 'map-popup'
-            const title = document.createElement('strong')
-            title.textContent = String(feature.properties?.name ?? 'Hotel')
-            const details = document.createElement('span')
-            details.textContent = `${feature.properties?.price ?? ''} · ${feature.properties?.score ?? ''} match`
-            popupContent.append(title, details)
-            new maplibre.Popup()
-              .setLngLat(feature.geometry.coordinates as [number, number])
-              .setDOMContent(popupContent)
-              .addTo(map)
+            setSelectedHotelId(String(feature.properties?.id ?? ''))
+            map.easeTo({
+              center: feature.geometry.coordinates as [number, number],
+              zoom: Math.max(map.getZoom(), 14),
+            })
           })
           for (const layer of ['hotel-clusters', 'hotel-points']) {
             map.on('mouseenter', layer, () => { map.getCanvas().style.cursor = 'pointer' })
@@ -256,16 +252,61 @@ export function HotelMap({
 
   return (
     <div className="hotel-map-shell">
-      <div
-        className="hotel-map"
-        ref={containerRef}
-        role="region"
-        aria-label="Map of filtered hotels and itinerary places"
-      />
-      <div className="map-legend" aria-hidden="true">
-        <span><i className="hotel-key" /> Hotels</span>
-        <span><i className="place-key" /> Your places</span>
+      <div className="hotel-map-canvas">
+        <div
+          className="hotel-map"
+          ref={containerRef}
+          role="region"
+          aria-label="Map of filtered hotels and itinerary places"
+        />
+        <div className="map-legend" aria-hidden="true">
+          <span><i className="hotel-key" /> Hotels</span>
+          <span><i className="place-key" /> Your places</span>
+        </div>
       </div>
+      {selectedHotel && (
+        <article className="map-hotel-detail" aria-live="polite">
+          <button
+            className="map-detail-close"
+            type="button"
+            aria-label="Close hotel details"
+            onClick={() => setSelectedHotelId(undefined)}
+          >
+            ×
+          </button>
+          <div className="map-detail-rank">#{selectedHotel.rank} · {selectedHotel.score} match</div>
+          <h3>{selectedHotel.name}</h3>
+          <div className="map-detail-facts">
+            {selectedHotel.starRating && <span>{selectedHotel.starRating} star</span>}
+            {selectedHotel.propertyType && <span>{selectedHotel.propertyType}</span>}
+            {selectedHotel.tripadvisor && (
+              <span>{selectedHotel.tripadvisor.rating.toFixed(1)} Tripadvisor · {selectedHotel.tripadvisor.reviewCount.toLocaleString()} reviews</span>
+            )}
+            {selectedHotel.itineraryDistanceKm !== undefined && (
+              <span>{selectedHotel.itineraryDistanceKm.toFixed(1)} km average to your places</span>
+            )}
+          </div>
+          <div className="map-detail-bottom">
+            <div>
+              <strong>
+                {selectedHotel.totalPrice
+                  ? new Intl.NumberFormat('en-US', {
+                      style: 'currency',
+                      currency: selectedHotel.totalPrice.currency,
+                      maximumFractionDigits: 0,
+                    }).format(selectedHotel.totalPrice.amount)
+                  : 'Price unavailable'}
+              </strong>
+              <span> stay total</span>
+            </div>
+            {selectedHotel.sourceUrl && (
+              <a href={selectedHotel.sourceUrl} target="_blank" rel="noreferrer">
+                View on Hopper →
+              </a>
+            )}
+          </div>
+        </article>
+      )}
     </div>
   )
 }

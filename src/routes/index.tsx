@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
+import { SearchCombobox, type SearchOption } from '../components/search-combobox'
 import {
   amenityFilterDefinitions,
   emptyHotelFilters,
@@ -10,6 +11,7 @@ import {
   type AmenityFilterKey,
 } from '../domain/filtering'
 import { HotelMap } from '../components/hotel-map'
+import type { DestinationOption } from '../domain/destination'
 import type { HotelOffer, RankingWeights } from '../domain/hotel'
 import { addItineraryDistances } from '../domain/itinerary'
 import type { ItineraryPlace } from '../domain/place'
@@ -18,6 +20,29 @@ import { rankHotels } from '../domain/ranking'
 import type { HopperSearchQuery } from '../integrations/hopper'
 
 export const Route = createFileRoute('/')({ component: Home })
+
+const defaultDestination: DestinationOption = {
+  placeId: 'ChIJu46S-ZZhLxMROG5lkwZ3D7k',
+  label: 'Rome',
+  searchTerm: 'Rome, Metropolitan City of Rome Capital, Italy',
+  subLabel: 'Italy (Metropolitan City of Rome Capital)',
+  placeTypes: ['locality'],
+}
+
+async function searchDestinations(query: string, signal: AbortSignal) {
+  const response = await fetch(`/api/destination-search?q=${encodeURIComponent(query)}`, { signal })
+  const result = await response.json() as {
+    destinations?: DestinationOption[]
+    error?: string
+  }
+  if (!response.ok) throw new Error(result.error ?? 'Destination search failed.')
+  return (result.destinations ?? []).map((destination): SearchOption<DestinationOption> => ({
+    key: destination.placeId,
+    label: destination.label,
+    description: destination.subLabel ?? destination.searchTerm,
+    value: destination,
+  }))
+}
 
 const weightOptions: Array<{
   key: keyof RankingWeights
@@ -124,6 +149,8 @@ function Home() {
   const [connectorMessage, setConnectorMessage] = useState<string>()
   const [hotels, setHotels] = useState<HotelOffer[]>([])
   const [isSearching, setIsSearching] = useState(false)
+  const [destination, setDestination] = useState<DestinationOption | undefined>(defaultDestination)
+  const [destinationQuery, setDestinationQuery] = useState(defaultDestination.searchTerm)
   const [filters, setFilters] = useState(() => ({
     ...emptyHotelFilters,
     amenities: [...emptyHotelFilters.amenities],
@@ -134,8 +161,29 @@ function Home() {
   const [filtersExpanded, setFiltersExpanded] = useState(false)
   const [rankingExpanded, setRankingExpanded] = useState(false)
   const [itineraryPlaces, setItineraryPlaces] = useState<ItineraryPlace[]>([])
+  const [placeQuery, setPlaceQuery] = useState('')
   const [placeMessage, setPlaceMessage] = useState<string>()
-  const [isAddingPlace, setIsAddingPlace] = useState(false)
+  const searchPlaces = useCallback(async (query: string, signal: AbortSignal) => {
+    const params = new URLSearchParams({
+      q: query,
+      destination: destination?.searchTerm ?? destinationQuery,
+    })
+    const response = await fetch(`/api/geocode?${params.toString()}`, { signal })
+    const result = await response.json() as {
+      places?: ItineraryPlace[]
+      error?: string
+    }
+    if (!response.ok) throw new Error(result.error ?? 'Place search failed.')
+    return (result.places ?? []).map((place): SearchOption<ItineraryPlace> => {
+      const [label, ...rest] = place.label.split(',').map((part) => part.trim())
+      return {
+        key: place.id,
+        label,
+        description: rest.join(', '),
+        value: place,
+      }
+    })
+  }, [destination?.searchTerm, destinationQuery])
   const hotelsWithItinerary = useMemo(
     () => addItineraryDistances(hotels, itineraryPlaces),
     [hotels, itineraryPlaces],
@@ -251,10 +299,14 @@ function Home() {
               className="hotel-search-form"
               onSubmit={async (event) => {
                 event.preventDefault()
+                if (!destination) {
+                  setConnectorMessage('Choose a destination from the search suggestions first.')
+                  return
+                }
                 const form = new FormData(event.currentTarget)
                 const query: HopperSearchQuery = {
-                  locationLabel: String(form.get('destination')),
-                  placeId: 'ChIJu46S-ZZhLxMROG5lkwZ3D7k',
+                  locationLabel: destination.searchTerm,
+                  placeId: destination.placeId,
                   checkIn: String(form.get('checkIn')),
                   checkOut: String(form.get('checkOut')),
                   adults: Number(form.get('adults')),
@@ -292,7 +344,25 @@ function Home() {
             >
               <label className="field destination-field">
                 <span>Destination</span>
-                <input name="destination" defaultValue="Rome, Italy" readOnly />
+                <SearchCombobox
+                  name="destination"
+                  query={destinationQuery}
+                  selectedKey={destination?.placeId}
+                  placeholder="Search a city, region, or landmark…"
+                  search={searchDestinations}
+                  onQueryChange={(value) => {
+                    setDestinationQuery(value)
+                    if (value !== destination?.searchTerm) setDestination(undefined)
+                  }}
+                  onSelect={({ value }) => {
+                    setDestination(value)
+                    setDestinationQuery(value.searchTerm)
+                    setHotels([])
+                    setItineraryPlaces([])
+                    setPlaceMessage(undefined)
+                    setConnectorMessage(`${value.label} selected. Choose dates, then search Hopper.`)
+                  }}
+                />
               </label>
               <label className="field">
                 <span>Check in</span>
@@ -356,57 +426,34 @@ function Home() {
             <p className="itinerary-copy">
               Add landmarks, neighborhoods, or stations. We’ll pin them on the map and favor hotels closer to your whole trip.
             </p>
-            <form
-              className="place-search-form"
-              onSubmit={async (event) => {
-                event.preventDefault()
-                const form = event.currentTarget
-                const query = String(new FormData(form).get('place') ?? '').trim()
-                if (!query) return
-                if (itineraryPlaces.length >= 5) {
-                  setPlaceMessage('Remove a place before adding another (five maximum).')
-                  return
-                }
-                setIsAddingPlace(true)
-                setPlaceMessage(`Finding “${query}”…`)
-                try {
-                  const response = await fetch(`/api/geocode?q=${encodeURIComponent(query)}`)
-                  const result = await response.json() as {
-                    places?: ItineraryPlace[]
-                    error?: string
-                  }
-                  if (!response.ok) throw new Error(result.error ?? 'Place lookup failed.')
-                  const place = result.places?.find(
-                    (candidate) => !itineraryPlaces.some(({ id }) => id === candidate.id),
-                  )
-                  if (!place) {
-                    setPlaceMessage(result.places?.length
-                      ? 'That place is already in your trip.'
-                      : `No place found for “${query}”. Try a more specific name.`)
-                    return
-                  }
-                  setItineraryPlaces((current) => [...current, place])
-                  setPlaceMessage(`${place.label.split(',')[0]} added. The map and ranking are updated.`)
-                  form.reset()
-                } catch (error) {
-                  setPlaceMessage(error instanceof Error ? error.message : 'Place lookup failed.')
-                } finally {
-                  setIsAddingPlace(false)
-                }
-              }}
-            >
+            <div className="place-search-form">
               <label className="field">
-                <span>Place in Rome</span>
-                <input
-                  name="place"
-                  placeholder="Colosseum, Vatican Museums, Roma Termini…"
-                  autoComplete="off"
+                <span>Search near {destination?.label ?? 'your destination'}</span>
+                <SearchCombobox
+                  query={placeQuery}
+                  placeholder="Museum, landmark, neighborhood, or station…"
+                  search={searchPlaces}
+                  onQueryChange={setPlaceQuery}
+                  onSelect={({ value: place }) => {
+                    if (itineraryPlaces.length >= 5) {
+                      setPlaceMessage('Remove a place before adding another (five maximum).')
+                      return
+                    }
+                    if (itineraryPlaces.some(({ id }) => id === place.id)) {
+                      setPlaceMessage('That place is already in your trip.')
+                      return
+                    }
+                    setItineraryPlaces((current) => [...current, place])
+                    setPlaceQuery('')
+                    setPlaceMessage(`${place.label.split(',')[0]} added. The map and ranking are updated.`)
+                  }}
                 />
               </label>
-              <button className="place-add-button" type="submit" disabled={isAddingPlace}>
-                {isAddingPlace ? 'Finding…' : 'Add place'} <span aria-hidden="true">+</span>
-              </button>
-            </form>
+              <div className="place-search-guidance">
+                <strong>Select the exact match</strong>
+                <span>Results include the full address so similarly named places are easy to tell apart.</span>
+              </div>
+            </div>
             {placeMessage && <p className="place-message" role="status">{placeMessage}</p>}
             {itineraryPlaces.length > 0 && (
               <ol className="place-chips" aria-label="Places in your trip">
@@ -496,6 +543,7 @@ function Home() {
                     </p>
                   </div>
                   <HotelMap hotels={rankedHotels} places={itineraryPlaces} />
+                  <p className="map-help">Click a cluster to zoom in. Click a hotel dot for price, reviews, trip distance, and its Hopper page.</p>
                 </div>
                 <div className="hotel-list">
                 {pagination.items.map((hotel) => (

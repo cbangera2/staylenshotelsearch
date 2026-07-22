@@ -5,6 +5,7 @@ import path from 'node:path'
 import { chromium, type BrowserContext } from 'playwright-core'
 
 import type { HotelOffer } from '../domain/hotel'
+import type { DestinationOption } from '../domain/destination'
 import {
   buildHopperSearchUrl,
   parseHopperSearchResponse,
@@ -13,6 +14,7 @@ import {
 
 type BrowserState = {
   contextPromise?: Promise<BrowserContext>
+  idleTimer?: ReturnType<typeof setTimeout>
 }
 
 const globalBrowserState = globalThis as typeof globalThis & {
@@ -37,12 +39,18 @@ function findChromeExecutable() {
   return executable
 }
 
-async function getBrowserContext() {
-  if (browserState.contextPromise) {
+async function getBrowserContext(reset = true) {
+  if (browserState.idleTimer) {
+    clearTimeout(browserState.idleTimer)
+    browserState.idleTimer = undefined
+  }
+  if (reset && browserState.contextPromise) {
     const previousContext = browserState.contextPromise
     browserState.contextPromise = undefined
     await previousContext.then((context) => context.close()).catch(() => {})
   }
+
+  if (browserState.contextPromise) return browserState.contextPromise
 
   const profilePath = path.resolve('data/chrome-profile')
   await mkdir(profilePath, { recursive: true })
@@ -57,6 +65,80 @@ async function getBrowserContext() {
   })
 
   return browserState.contextPromise
+}
+
+export async function searchHopperDestinations(query: string) {
+  const context = await getBrowserContext(false)
+  const page = await context.newPage()
+  try {
+    await page.goto('https://hopper.com/', {
+      waitUntil: 'domcontentloaded',
+      timeout: 30_000,
+    })
+    const payload = await page.evaluate(async (searchText) => {
+      const response = await fetch('/api/v0/autocomplete/lodging', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          query: { l: searchText, LocationQuery: 'Label' },
+        }),
+      })
+      if (!response.ok) {
+        throw new Error(`Hopper destination lookup failed with HTTP ${response.status}.`)
+      }
+      return (await response.json()) as unknown
+    }, query)
+
+    const categories = payload && typeof payload === 'object' && 'categories' in payload
+      ? (payload as { categories?: unknown[] }).categories
+      : undefined
+    const results = categories?.flatMap((category) => {
+      if (!category || typeof category !== 'object' || !('results' in category)) return []
+      return Array.isArray(category.results) ? category.results : []
+    }) ?? []
+
+    return results.flatMap((result): DestinationOption[] => {
+      if (!result || typeof result !== 'object') return []
+      const record = result as {
+        label?: unknown
+        subLabel?: unknown
+        id?: {
+          lodgingSelection?: {
+            placeId?: unknown
+            searchTerm?: unknown
+            placeTypes?: unknown
+          }
+        }
+      }
+      const selection = record.id?.lodgingSelection
+      if (
+        typeof record.label !== 'string' ||
+        typeof selection?.placeId !== 'string' ||
+        typeof selection.searchTerm !== 'string'
+      ) return []
+      return [{
+        placeId: selection.placeId,
+        label: record.label,
+        searchTerm: selection.searchTerm,
+        subLabel: typeof record.subLabel === 'string' ? record.subLabel : undefined,
+        placeTypes: Array.isArray(selection.placeTypes)
+          ? selection.placeTypes.filter((value): value is string => typeof value === 'string')
+          : [],
+      }]
+    }).slice(0, 7)
+  } finally {
+    await page.close().catch(() => {})
+    const contextPromise = browserState.contextPromise
+    if (contextPromise) {
+      browserState.idleTimer = setTimeout(() => {
+        if (browserState.contextPromise !== contextPromise) return
+        browserState.contextPromise = undefined
+        browserState.idleTimer = undefined
+        void contextPromise.then((activeContext) => activeContext.close()).catch(() => {})
+      }, 10_000)
+    }
+  }
 }
 
 export type HopperSearchProgress = {

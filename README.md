@@ -21,9 +21,11 @@ The result interface paginates the complete ranked set at 25, 50, or 100 hotels 
 
 ## Add trip places and use the map
 
-Use **Places you’ll visit** directly below the hotel search. Enter a Rome landmark, neighborhood, or station, then choose **Add place**. Each place becomes a numbered chip and map pin; remove it with the × on the chip. Up to five places can be active at once.
+The destination field searches Hopper’s own destination index. Type at least two characters, then select the correct city, region, or landmark from the labeled suggestions so the hotel query receives Hopper’s matching place identifier.
 
-Once hotel results load, **Map view** appears automatically above the paginated list. It plots the full filtered result set, clusters dense hotel markers, and colors individual hotel markers by match score. Clicking a marker shows its hotel, total price, and score. Added trip places also activate the **Trip location** ranking weight using average straight-line distance.
+Use **Places you’ll visit** directly below the hotel search. Search for a landmark, neighborhood, or station near the selected destination, then choose the exact result using its full address. Each place becomes a numbered chip and map pin; remove it with the × on the chip. Up to five places can be active at once.
+
+Once hotel results load, **Map view** appears automatically above the paginated list. It plots the full filtered result set, clusters dense hotel markers, and colors individual hotel markers by match score. Click a cluster to reveal its hotels; click an individual hotel for its rank, match score, total price, property details, Tripadvisor rating and review volume, trip distance, and Hopper link. Added trip places also activate the **Trip location** ranking weight using average straight-line distance.
 
 The map uses MapLibre GL JS with low-volume public OpenStreetMap tiles, and place lookup uses the public Nominatim endpoint with caching and a one-request-per-second limit. Both are free and require no API key. This personal build shows attribution and is intentionally low volume; true walking and transit travel time is still a planned local-routing improvement.
 

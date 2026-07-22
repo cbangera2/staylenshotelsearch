@@ -10,12 +10,18 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ApiDestinationSearchRouteImport } from './routes/api/destination-search'
 import { Route as ApiGeocodeRouteImport } from './routes/api/geocode'
 import { Route as ApiHopperSearchRouteImport } from './routes/api/hopper-search'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiDestinationSearchRoute = ApiDestinationSearchRouteImport.update({
+  id: '/api/destination-search',
+  path: '/api/destination-search',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiGeocodeRoute = ApiGeocodeRouteImport.update({
@@ -31,30 +37,40 @@ const ApiHopperSearchRoute = ApiHopperSearchRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/api/destination-search': typeof ApiDestinationSearchRoute
   '/api/geocode': typeof ApiGeocodeRoute
   '/api/hopper-search': typeof ApiHopperSearchRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/api/destination-search': typeof ApiDestinationSearchRoute
   '/api/geocode': typeof ApiGeocodeRoute
   '/api/hopper-search': typeof ApiHopperSearchRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/api/destination-search': typeof ApiDestinationSearchRoute
   '/api/geocode': typeof ApiGeocodeRoute
   '/api/hopper-search': typeof ApiHopperSearchRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/api/geocode' | '/api/hopper-search'
+  fullPaths:
+    '/' | '/api/destination-search' | '/api/geocode' | '/api/hopper-search'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/api/geocode' | '/api/hopper-search'
-  id: '__root__' | '/' | '/api/geocode' | '/api/hopper-search'
+  to: '/' | '/api/destination-search' | '/api/geocode' | '/api/hopper-search'
+  id:
+    | '__root__'
+    | '/'
+    | '/api/destination-search'
+    | '/api/geocode'
+    | '/api/hopper-search'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ApiDestinationSearchRoute: typeof ApiDestinationSearchRoute
   ApiGeocodeRoute: typeof ApiGeocodeRoute
   ApiHopperSearchRoute: typeof ApiHopperSearchRoute
 }
@@ -66,6 +82,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/destination-search': {
+      id: '/api/destination-search'
+      path: '/api/destination-search'
+      fullPath: '/api/destination-search'
+      preLoaderRoute: typeof ApiDestinationSearchRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/geocode': {
@@ -87,6 +110,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ApiDestinationSearchRoute: ApiDestinationSearchRoute,
   ApiGeocodeRoute: ApiGeocodeRoute,
   ApiHopperSearchRoute: ApiHopperSearchRoute,
 }

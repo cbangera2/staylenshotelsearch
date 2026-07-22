@@ -490,7 +490,7 @@ The current recommendation is shown first for each question.
 
 ## Immediate next actions
 
-1. Replace the fixed Rome place ID with destination autocomplete and place resolution.
+1. Extend the implemented Hopper destination autocomplete with recent and saved destinations if the workflow needs them.
 2. Replace the implemented straight-line itinerary score with local walking/transit travel-time matrices.
 3. Persist normalized search snapshots and routing results in SQLite.
 4. Add a compare view alongside the implemented map of the full filtered result set.
