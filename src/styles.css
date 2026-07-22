@@ -140,13 +140,13 @@ button { color: inherit; }
 }
 .field select { padding-right: 30px; }
 .field input:focus, .field select:focus { border-color: #ec5f3b; box-shadow: 0 0 0 3px rgba(236, 95, 59, 0.12); }
+.search-actions { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; margin-top: 8px; }
 .primary-button {
-  grid-column: 1 / -1;
   display: flex;
   align-items: center;
   justify-content: space-between;
   min-height: 56px;
-  margin-top: 8px;
+  margin: 0;
   padding: 0 20px;
   border: 0;
   border-radius: 12px;
@@ -159,6 +159,10 @@ button { color: inherit; }
 .primary-button:disabled { cursor: wait; opacity: 0.72; }
 .primary-button:focus-visible { outline: 3px solid rgba(236, 95, 59, 0.28); outline-offset: 3px; }
 .primary-button span { font-size: 1.2rem; }
+.lucky-button { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 56px; padding: 0 20px; border: 1px solid rgba(21, 43, 39, 0.2); border-radius: 12px; background: #fbf9f3; color: #15332c; font-weight: 800; cursor: pointer; white-space: nowrap; }
+.lucky-button:hover { border-color: #ec5f3b; color: #d94f2e; }
+.lucky-button:disabled { cursor: wait; opacity: 0.55; }
+.lucky-button span { color: #ec5f3b; font-size: 1rem; }
 .connector-message { margin: 15px 0 0; padding: 12px 14px; border-radius: 10px; background: #fff0dc; color: #7f452f; font-size: 0.8rem; line-height: 1.45; }
 
 .results-heading-row { align-items: center; }
@@ -276,6 +280,7 @@ footer { display: flex; justify-content: flex-end; gap: 24px; padding: 28px 0 40
   .topbar { min-height: 70px; }
   .hero h1 { font-size: clamp(3.1rem, 17vw, 5rem); }
   .hotel-search-form { grid-template-columns: 1fr 1fr; }
+  .search-actions { grid-template-columns: 1fr; }
   .destination-field { grid-column: 1 / -1; }
   .import-panel, .results-panel { padding: 22px; }
   .panel-heading { display: block; padding-right: 44px; }

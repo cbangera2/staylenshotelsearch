@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 import {
   amenityFilterDefinitions,
@@ -10,6 +10,7 @@ import {
   type AmenityFilterKey,
 } from '../domain/filtering'
 import type { HotelOffer, RankingWeights } from '../domain/hotel'
+import { createRandomStaySearch } from '../domain/random-search'
 import { rankHotels } from '../domain/ranking'
 import type { HopperSearchQuery } from '../integrations/hopper'
 
@@ -110,6 +111,7 @@ async function streamHopperSearch(
 }
 
 function Home() {
+  const searchFormRef = useRef<HTMLFormElement>(null)
   const [weights, setWeights] = useState<RankingWeights>({
     quality: 40,
     popularity: 15,
@@ -229,6 +231,7 @@ function Home() {
             </div>
 
             <form
+              ref={searchFormRef}
               className="hotel-search-form"
               onSubmit={async (event) => {
                 event.preventDefault()
@@ -291,9 +294,34 @@ function Home() {
                 <span>Rooms</span>
                 <input name="rooms" type="number" min="1" max="8" defaultValue="1" />
               </label>
-              <button className="primary-button" type="submit" disabled={isSearching}>
-                {isSearching ? 'Loading Hopper pages…' : 'Search Hopper'} <span aria-hidden="true">→</span>
-              </button>
+              <div className="search-actions">
+                <button className="primary-button" type="submit" disabled={isSearching}>
+                  {isSearching ? 'Loading Hopper pages…' : 'Search Hopper'} <span aria-hidden="true">→</span>
+                </button>
+                <button
+                  className="lucky-button"
+                  type="button"
+                  disabled={isSearching}
+                  onClick={() => {
+                    const form = searchFormRef.current
+                    if (!form) return
+                    const randomSearch = createRandomStaySearch()
+                    const values: Record<string, string> = {
+                      checkIn: randomSearch.checkIn,
+                      checkOut: randomSearch.checkOut,
+                      adults: String(randomSearch.adults),
+                      rooms: String(randomSearch.rooms),
+                    }
+                    for (const [name, value] of Object.entries(values)) {
+                      const input = form.elements.namedItem(name)
+                      if (input instanceof HTMLInputElement) input.value = value
+                    }
+                    form.requestSubmit()
+                  }}
+                >
+                  <span aria-hidden="true">✦</span> I’m feeling lucky
+                </button>
+              </div>
             </form>
             {connectorMessage && (
               <p className="connector-message" role="status">{connectorMessage}</p>
