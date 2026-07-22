@@ -201,14 +201,14 @@ function Home() {
           <span className="brand-mark" aria-hidden="true">S</span>
           <span>Staylens</span>
         </a>
-        <div className="local-badge">
-          <span className="status-dot" /> Local only
-        </div>
       </header>
 
       <section className="hero">
         <div className="eyebrow">Personal hotel intelligence</div>
-        <h1>Search hotels.<br />Rank for <em>your</em> trip.</h1>
+        <h1>
+          <span>Search hotels.</span>
+          <span className="hero-rank">Rank for <em>your</em> trip.</span>
+        </h1>
         <p className="hero-copy">
           Staylens searches Hopper in the background, removes the noise, and
           ranks hotels by trusted reviews, honest total price, and the useful
@@ -681,7 +681,6 @@ function Home() {
       </section>
 
       <footer>
-        <span>Staylens · built for one traveler</span>
         <span>Local data · independent ranking · no sponsored results</span>
       </footer>
     </main>

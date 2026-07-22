@@ -24,7 +24,6 @@ button { color: inherit; }
 .topbar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   min-height: 84px;
   border-bottom: 1px solid rgba(21, 43, 39, 0.16);
 }
@@ -52,26 +51,11 @@ button { color: inherit; }
   font-style: italic;
 }
 
-.local-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  border: 1px solid rgba(21, 43, 39, 0.18);
-  border-radius: 999px;
-  font-size: 0.76rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.status-dot { width: 7px; height: 7px; border-radius: 50%; background: #2a8b66; box-shadow: 0 0 0 4px rgba(42, 139, 102, 0.12); }
-
 .hero {
   position: relative;
   display: grid;
-  grid-template-columns: 1.2fr 0.8fr;
-  column-gap: 7vw;
+  grid-template-columns: minmax(0, 1.3fr) minmax(320px, 0.7fr);
+  column-gap: 4vw;
   padding: 80px 0 64px;
 }
 
@@ -87,19 +71,22 @@ button { color: inherit; }
   grid-column: 1;
   margin: 12px 0 24px;
   font-family: Georgia, "Times New Roman", serif;
-  font-size: clamp(3.5rem, 7vw, 7rem);
+  font-size: clamp(3.5rem, 6.3vw, 6.3rem);
   font-weight: 500;
   line-height: 0.88;
   letter-spacing: -0.065em;
 }
+
+.hero h1 > span { display: block; }
+.hero-rank { white-space: nowrap; }
 
 .hero h1 em { color: #ec5f3b; font-weight: 500; }
 
 .hero-copy {
   grid-column: 2;
   grid-row: 2;
-  align-self: end;
-  margin: 0 0 26px;
+  align-self: center;
+  margin: 18px 0 0;
   max-width: 35rem;
   color: #4d5c57;
   font-size: clamp(1rem, 1.4vw, 1.18rem);
@@ -266,11 +253,12 @@ button { color: inherit; }
 .endpoint-card strong { font-family: Georgia, serif; font-size: 1.25rem; font-weight: 500; }
 .endpoint-card code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #597068; font-size: 0.68rem; }
 
-footer { display: flex; justify-content: space-between; gap: 24px; padding: 28px 0 40px; border-top: 1px solid rgba(21, 43, 39, 0.16); color: #737e79; font-size: 0.72rem; }
+footer { display: flex; justify-content: flex-end; gap: 24px; padding: 28px 0 40px; border-top: 1px solid rgba(21, 43, 39, 0.16); color: #737e79; font-size: 0.72rem; }
 
 @media (max-width: 900px) {
   .app-shell { padding: 0 20px; }
   .hero { display: block; padding: 60px 0 45px; }
+  .hero-rank { white-space: normal; }
   .hero-copy { margin-top: 28px; }
   .hotel-search-form { grid-template-columns: 1fr 1fr 1fr; }
   .destination-field { grid-column: 1 / -1; }
