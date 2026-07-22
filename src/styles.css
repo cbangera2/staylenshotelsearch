@@ -193,11 +193,23 @@ button { color: inherit; }
 .hotel-main { min-width: 0; }
 .hotel-main h3 { margin: 0 0 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1rem; }
 .hotel-main p, .source-url { margin: 0; color: #77827d; font-size: 0.76rem; }
+.hotel-metadata { display: block; margin-top: 5px; color: #49665c; font-size: 0.7rem; text-transform: capitalize; }
 .source-url { display: block; margin-top: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.66rem; }
 .hotel-score, .hotel-price { display: flex; flex-direction: column; text-align: right; }
 .hotel-score strong { color: #2a8b66; font-family: Georgia, serif; font-size: 1.35rem; }
 .hotel-score span, .hotel-price span { color: #87908c; font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.06em; }
 .hotel-price strong { font-size: 0.88rem; }
+
+.filtered-empty { padding-top: 54px; }
+
+.filters-panel { padding: 28px; }
+.filters-panel h2 { margin: 0; font-family: Georgia, serif; font-size: 1.8rem; font-weight: 500; letter-spacing: -0.035em; }
+.filter-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 10px; margin-top: 22px; }
+.filter-grid .field input { min-height: 44px; background: #fffdf8; }
+.checkbox-list { display: grid; gap: 10px; margin-top: 20px; }
+.checkbox-filter { display: flex; align-items: center; gap: 10px; font-size: 0.8rem; font-weight: 700; cursor: pointer; }
+.checkbox-filter input { width: 17px; height: 17px; margin: 0; accent-color: #ec5f3b; }
+.filter-reset { margin-top: 20px; padding: 0; border: 0; background: transparent; color: #53645e; font-size: 0.74rem; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
 
 .priorities-panel { padding: 28px; background: #152b27; color: #f8f4eb; border-color: #152b27; }
 .priorities-panel .section-kicker { color: #f59476; }

@@ -12,6 +12,12 @@ export type TripadvisorSnapshot = {
 export type HotelOffer = {
   id: string
   name: string
+  starRating?: number
+  propertyType?: string
+  amenities?: string[]
+  freeCancellation?: boolean
+  payAtCheckIn?: boolean
+  mealPlan?: string
   totalPrice?: Money
   nightlyPrice?: Money
   latitude?: number
@@ -39,4 +45,3 @@ export type RankedHotel = HotelOffer & {
   }
   reasons: string[]
 }
-

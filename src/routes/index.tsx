@@ -18,6 +18,22 @@ const weightOptions: Array<{
   { key: 'location', label: 'Trip location', hint: 'Travel time to your places' },
 ]
 
+type HotelFilters = {
+  maxTotalPrice?: number
+  minTripadvisorRating?: number
+  minReviewCount?: number
+  minStars?: number
+  freeCancellation: boolean
+  freeWifi: boolean
+  breakfast: boolean
+}
+
+const emptyFilters: HotelFilters = {
+  freeCancellation: false,
+  freeWifi: false,
+  breakfast: false,
+}
+
 function formatMoney(amount?: number, currency = 'USD') {
   if (amount === undefined) return 'Price unavailable'
   return new Intl.NumberFormat('en-US', {
@@ -37,9 +53,39 @@ function Home() {
   const [connectorMessage, setConnectorMessage] = useState<string>()
   const [hotels, setHotels] = useState<HotelOffer[]>([])
   const [isSearching, setIsSearching] = useState(false)
+  const [filters, setFilters] = useState<HotelFilters>(emptyFilters)
+  const filteredHotels = useMemo(
+    () =>
+      hotels.filter((hotel) => {
+        if (
+          filters.maxTotalPrice !== undefined &&
+          (hotel.totalPrice?.amount === undefined ||
+            hotel.totalPrice.amount > filters.maxTotalPrice)
+        ) return false
+        if (
+          filters.minTripadvisorRating !== undefined &&
+          (hotel.tripadvisor?.rating === undefined ||
+            hotel.tripadvisor.rating < filters.minTripadvisorRating)
+        ) return false
+        if (
+          filters.minReviewCount !== undefined &&
+          (hotel.tripadvisor?.reviewCount === undefined ||
+            hotel.tripadvisor.reviewCount < filters.minReviewCount)
+        ) return false
+        if (
+          filters.minStars !== undefined &&
+          (hotel.starRating === undefined || hotel.starRating < filters.minStars)
+        ) return false
+        if (filters.freeCancellation && !hotel.freeCancellation) return false
+        if (filters.freeWifi && !hotel.amenities?.includes('freeWifi')) return false
+        if (filters.breakfast && hotel.mealPlan !== 'breakfast') return false
+        return true
+      }),
+    [hotels, filters],
+  )
   const rankedHotels = useMemo(
-    () => rankHotels(hotels, weights),
-    [hotels, weights],
+    () => rankHotels(filteredHotels, weights),
+    [filteredHotels, weights],
   )
 
   return (
@@ -155,9 +201,14 @@ function Home() {
                 <p className="section-kicker">The useful shortlist</p>
                 <h2 id="results-heading">Ranked for this trip</h2>
               </div>
+              {hotels.length > 0 && (
+                <span className="result-count">
+                  {rankedHotels.length} of {hotels.length}
+                </span>
+              )}
             </div>
 
-            {rankedHotels.length === 0 ? (
+            {hotels.length === 0 ? (
               <div className="empty-state">
                 <div className="empty-orbit" aria-hidden="true"><span>1</span><span>2</span><span>3</span></div>
                 <h3>Live results will land here.</h3>
@@ -168,14 +219,28 @@ function Home() {
                   <li><span>3</span> Rank for your itinerary</li>
                 </ol>
               </div>
+            ) : rankedHotels.length === 0 ? (
+              <div className="empty-state filtered-empty">
+                <h3>No hotels match those filters.</h3>
+                <p>Relax one of the hard filters; the full Hopper result set is still loaded.</p>
+              </div>
             ) : (
               <div className="hotel-list">
-                {rankedHotels.slice(0, 30).map((hotel) => (
+                {rankedHotels.map((hotel) => (
                   <article className="hotel-row" key={hotel.id}>
                     <div className="rank-number">{String(hotel.rank).padStart(2, '0')}</div>
                     <div className="hotel-main">
                       <h3>{hotel.name}</h3>
                       <p>{hotel.reasons.join(' · ')}</p>
+                      <span className="hotel-metadata">
+                        {[
+                          hotel.starRating ? `${hotel.starRating} star` : undefined,
+                          hotel.propertyType,
+                          hotel.freeCancellation ? 'free cancellation' : undefined,
+                          hotel.amenities?.includes('freeWifi') ? 'free Wi-Fi' : undefined,
+                          hotel.mealPlan === 'breakfast' ? 'breakfast' : undefined,
+                        ].filter(Boolean).join(' · ')}
+                      </span>
                       {hotel.tripadvisor && (
                         <span className="source-url">
                           Tripadvisor {hotel.tripadvisor.rating.toFixed(1)} · {hotel.tripadvisor.reviewCount.toLocaleString()} reviews
@@ -198,6 +263,91 @@ function Home() {
         </div>
 
         <aside className="side-column">
+          <section className="panel filters-panel" aria-labelledby="filters-heading">
+            <p className="section-kicker">Hard filters</p>
+            <h2 id="filters-heading">Only show…</h2>
+            <div className="filter-grid">
+              <label className="field">
+                <span>Max stay price</span>
+                <input
+                  type="number"
+                  min="0"
+                  placeholder="Any"
+                  value={filters.maxTotalPrice ?? ''}
+                  onChange={(event) => setFilters((current) => ({
+                    ...current,
+                    maxTotalPrice: event.target.value ? Number(event.target.value) : undefined,
+                  }))}
+                />
+              </label>
+              <label className="field">
+                <span>Min Tripadvisor</span>
+                <input
+                  type="number"
+                  min="0"
+                  max="5"
+                  step="0.1"
+                  placeholder="Any"
+                  value={filters.minTripadvisorRating ?? ''}
+                  onChange={(event) => setFilters((current) => ({
+                    ...current,
+                    minTripadvisorRating: event.target.value ? Number(event.target.value) : undefined,
+                  }))}
+                />
+              </label>
+              <label className="field">
+                <span>Min review count</span>
+                <input
+                  type="number"
+                  min="0"
+                  placeholder="Any"
+                  value={filters.minReviewCount ?? ''}
+                  onChange={(event) => setFilters((current) => ({
+                    ...current,
+                    minReviewCount: event.target.value ? Number(event.target.value) : undefined,
+                  }))}
+                />
+              </label>
+              <label className="field">
+                <span>Min stars</span>
+                <input
+                  type="number"
+                  min="1"
+                  max="5"
+                  step="0.5"
+                  placeholder="Any"
+                  value={filters.minStars ?? ''}
+                  onChange={(event) => setFilters((current) => ({
+                    ...current,
+                    minStars: event.target.value ? Number(event.target.value) : undefined,
+                  }))}
+                />
+              </label>
+            </div>
+            <div className="checkbox-list">
+              {([
+                ['freeCancellation', 'Free cancellation'],
+                ['freeWifi', 'Free Wi-Fi'],
+                ['breakfast', 'Breakfast included'],
+              ] as const).map(([key, label]) => (
+                <label className="checkbox-filter" key={key}>
+                  <input
+                    type="checkbox"
+                    checked={filters[key]}
+                    onChange={(event) => setFilters((current) => ({
+                      ...current,
+                      [key]: event.target.checked,
+                    }))}
+                  />
+                  <span>{label}</span>
+                </label>
+              ))}
+            </div>
+            <button className="filter-reset" type="button" onClick={() => setFilters(emptyFilters)}>
+              Clear filters
+            </button>
+          </section>
+
           <section className="panel priorities-panel" aria-labelledby="priorities-heading">
             <p className="section-kicker">Ranking recipe</p>
             <h2 id="priorities-heading">What matters?</h2>

@@ -63,6 +63,11 @@ const lodgingSchema = z
   .object({
     id: z.string(),
     name: z.string(),
+    starRating: z.union([z.number(), z.string()]).nullish(),
+    lodgingType: z.string().nullish(),
+    amenities: z
+      .array(z.object({ amenity: z.string() }).passthrough())
+      .nullish(),
     location: z
       .object({
         coordinates: z
@@ -87,6 +92,14 @@ const lodgingSchema = z
 const availabilityItemSchema = z
   .object({
     lodging: lodgingSchema,
+    highlights: z
+      .object({
+        freeCancellation: z.boolean().optional(),
+        payAtCheckIn: z.boolean().optional(),
+        mealPlan: z.string().nullish(),
+      })
+      .passthrough()
+      .optional(),
     price: priceSchema.optional(),
     pricing: z
       .object({
@@ -111,6 +124,19 @@ const responseSchema = z
 function normalizeTripadvisorRating(score: number) {
   const normalized = score <= 1 ? score * 5 : score
   return Math.round(normalized * 100) / 100
+}
+
+function normalizeStarRating(value: number | string | null | undefined) {
+  if (typeof value === 'number') return value
+  if (!value) return undefined
+  const wordRatings: Record<string, number> = {
+    one: 1,
+    two: 2,
+    three: 3,
+    four: 4,
+    five: 5,
+  }
+  return wordRatings[value.toLowerCase()] ?? (Number(value) || undefined)
 }
 
 function slugifyHotelName(name: string) {
@@ -189,7 +215,7 @@ export function parseHopperSearchResponse(
 
   return {
     hotels: response.lodgings.map(
-      ({ lodging, price, pricing, tripAdvisorReviews }) => {
+      ({ lodging, highlights, price, pricing, tripAdvisorReviews }) => {
         const total = price?.totalPrice?.fiat
         const nightly = price?.nightlyPrice?.fiat
         const reviews = tripAdvisorReviews ?? lodging.tripAdvisorReviews
@@ -210,6 +236,12 @@ export function parseHopperSearchResponse(
         return {
           id: lodging.id,
           name: lodging.name,
+          starRating: normalizeStarRating(lodging.starRating),
+          propertyType: lodging.lodgingType ?? undefined,
+          amenities: lodging.amenities?.map(({ amenity }) => amenity),
+          freeCancellation: highlights?.freeCancellation,
+          payAtCheckIn: highlights?.payAtCheckIn,
+          mealPlan: highlights?.mealPlan ?? undefined,
           totalPrice:
             pricing?.totalPrice !== undefined
               ? { amount: pricing.totalPrice, currency: pricing.currencyCode }

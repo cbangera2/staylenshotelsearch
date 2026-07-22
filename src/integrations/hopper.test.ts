@@ -68,7 +68,15 @@ describe('Hopper response mapping', () => {
             lodging: {
               id: 'hotel-id',
               name: 'Hôtel Roma',
+              starRating: 'four',
+              lodgingType: 'hotel',
+              amenities: [{ amenity: 'freeWifi' }],
               lodgingCoordinates: { lat: 41.9, lon: 12.49 },
+            },
+            highlights: {
+              freeCancellation: true,
+              payAtCheckIn: false,
+              mealPlan: 'breakfast',
             },
             pricing: {
               currencyCode: 'USD',
@@ -90,6 +98,12 @@ describe('Hopper response mapping', () => {
     expect(page.hotels[0]).toMatchObject({
       id: 'hotel-id',
       name: 'Hôtel Roma',
+      starRating: 4,
+      propertyType: 'hotel',
+      amenities: ['freeWifi'],
+      freeCancellation: true,
+      payAtCheckIn: false,
+      mealPlan: 'breakfast',
       totalPrice: { amount: 344.1, currency: 'USD' },
       nightlyPrice: { amount: 155.74, currency: 'USD' },
       latitude: 41.9,

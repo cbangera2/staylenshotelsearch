@@ -59,10 +59,21 @@ export async function searchHopperInBrowser(query: HopperSearchQuery) {
   const context = await getBrowserContext()
   const page = await context.newPage()
   const hotels = new Map<string, HotelOffer>()
-  let responseCount = 0
-  let resolveFirstResponse: (() => void) | undefined
-  const firstResponse = new Promise<void>((resolve) => {
-    resolveFirstResponse = resolve
+  let resolveInitialExchange:
+    | ((exchange: {
+        endpoint: string
+        headers: Record<string, string>
+        requestBody: Record<string, unknown>
+        responseBody: unknown
+      }) => void)
+    | undefined
+  const initialExchange = new Promise<{
+    endpoint: string
+    headers: Record<string, string>
+    requestBody: Record<string, unknown>
+    responseBody: unknown
+  }>((resolve) => {
+    resolveInitialExchange = resolve
   })
 
   page.on('response', async (response) => {
@@ -74,12 +85,17 @@ export async function searchHopperInBrowser(query: HopperSearchQuery) {
     }
 
     try {
-      const payload = (await response.json()) as unknown
-      const result = parseHopperSearchResponse(payload, query)
-      for (const hotel of result.hotels) hotels.set(hotel.id, hotel)
-      responseCount += 1
-      resolveFirstResponse?.()
-      resolveFirstResponse = undefined
+      const request = response.request()
+      const requestBody = request.postDataJSON() as Record<string, unknown>
+      if (requestBody.LodgingsRequest !== 'InitialLodgingsSearch') return
+
+      resolveInitialExchange?.({
+        endpoint: response.url(),
+        headers: request.headers(),
+        requestBody,
+        responseBody: (await response.json()) as unknown,
+      })
+      resolveInitialExchange = undefined
     } catch {
       // Ignore unrelated or transitional response shapes and keep listening.
     }
@@ -91,32 +107,87 @@ export async function searchHopperInBrowser(query: HopperSearchQuery) {
       timeout: 45_000,
     })
 
-    await Promise.race([
-      firstResponse,
-      new Promise<never>((_, reject) =>
-        setTimeout(
+    let timeoutId: ReturnType<typeof setTimeout> | undefined
+    const exchange = await Promise.race([
+      initialExchange,
+      new Promise<never>((_, reject) => {
+        timeoutId = setTimeout(
           () => reject(new Error('Hopper did not return lodging results within 45 seconds.')),
           45_000,
-        ),
-      ),
-    ])
+        )
+      }),
+    ]).finally(() => clearTimeout(timeoutId))
 
-    let unchangedPasses = 0
-    let previousCount = hotels.size
-    for (let pass = 0; pass < 10 && unchangedPasses < 3; pass += 1) {
-      await page.mouse.wheel(0, 2_400)
-      await page.waitForTimeout(900)
-      if (hotels.size === previousCount) unchangedPasses += 1
-      else unchangedPasses = 0
-      previousCount = hotels.size
+    const initialPage = parseHopperSearchResponse(exchange.responseBody, query)
+    for (const hotel of initialPage.hotels) hotels.set(hotel.id, hotel)
+
+    const allowedHeaders = [
+      'accept',
+      'content-type',
+      'browser-session-id',
+      'x-hopper-client-id',
+    ]
+    const headers = Object.fromEntries(
+      allowedHeaders.flatMap((name) =>
+        exchange.headers[name] ? [[name, exchange.headers[name]]] : [],
+      ),
+    )
+    const followUpPages = await page.evaluate(
+      async ({ endpoint, headers, initialBody, initialToken, maxPages }) => {
+        const pages: unknown[] = []
+        const seenTokens = new Set<string>()
+        let nextPageToken = initialToken
+
+        while (
+          nextPageToken &&
+          !seenTokens.has(nextPageToken) &&
+          pages.length < maxPages
+        ) {
+          seenTokens.add(nextPageToken)
+          const response = await fetch(endpoint, {
+            method: 'POST',
+            credentials: 'include',
+            headers,
+            body: JSON.stringify({
+              LodgingsRequest: 'FollowUpLodgingsSearch',
+              htsAdvertisingId: initialBody.htsAdvertisingId,
+              pageViewId: initialBody.pageViewId,
+              nextPageToken,
+            }),
+          })
+          if (!response.ok) {
+            throw new Error(`Hopper pagination failed with HTTP ${response.status}.`)
+          }
+
+          const payload = (await response.json()) as {
+            nextPageToken?: string | null
+          }
+          pages.push(payload)
+          nextPageToken = payload.nextPageToken ?? undefined
+        }
+
+        return pages
+      },
+      {
+        endpoint: exchange.endpoint,
+        headers,
+        initialBody: exchange.requestBody,
+        initialToken: initialPage.nextPageToken,
+        maxPages: 250,
+      },
+    )
+
+    for (const payload of followUpPages) {
+      const result = parseHopperSearchResponse(payload, query)
+      for (const hotel of result.hotels) hotels.set(hotel.id, hotel)
     }
 
     return {
       hotels: [...hotels.values()],
-      responseCount,
+      responseCount: followUpPages.length + 1,
+      truncated: followUpPages.length === 250,
     }
   } finally {
     await page.close().catch(() => {})
   }
 }
-

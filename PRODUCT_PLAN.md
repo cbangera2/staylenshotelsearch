@@ -189,8 +189,8 @@ The captured web flow uses `POST /commerce-api/v1/stays/lodgings`. The initial b
 
 Implement access in this order:
 
-1. **Local Chrome adapter:** launch a dedicated persistent Chrome profile, load the Hopper result page, observe lodging responses, and pass normalized results to the local app.
-2. **Same-origin request:** if the controlled page can safely issue the captured request using current session state, let the app initiate searches without waiting for Hopper's own UI.
+1. **Local Chrome adapter:** launch a dedicated persistent Chrome profile and load the Hopper result page to establish valid browser session state.
+2. **Same-origin pagination:** capture the first lodging request, then follow `nextPageToken` directly from inside the controlled Hopper page. Do not depend on scrolling or rendered result counts.
 3. **Documented fallback:** if the browser bridge becomes too brittle, add a documented inventory source such as the [KAYAK Hotels API](https://affiliates.kayak.com/apis/hotels) or [Booking.com Demand API](https://developers.booking.com/demand/docs/open-api/3.2/demand-api).
 
 Build a supplier adapter interface from day one so the product is not tied to one response schema:
@@ -360,7 +360,7 @@ Because the app is local, accounts and anonymous sessions are unnecessary. Keep 
 ## Search pipeline and latency budget
 
 1. Validate query and resolve destination/places.
-2. Ask the Chrome adapter to load or issue the Hopper search.
+2. Ask the Chrome adapter to establish session state, capture the initial search exchange, and paginate directly until `nextPageToken` is absent.
 3. Normalize and deduplicate available offers; choose a representative offer per property while retaining alternatives.
 4. Join to canonical properties and Tripadvisor snapshots.
 5. Apply hard filters and a cheap geospatial candidate pass.
@@ -489,8 +489,8 @@ The current recommendation is shown first for each question.
 
 ## Immediate next actions
 
-1. Build the local Chrome adapter around the discovered lodging endpoint.
-2. Pass Hopper lodging responses to the normalized `PropertyOffer` parser.
-3. Paginate until `nextPageToken` is absent or a sensible personal-use cap is reached.
-4. Rank using Hopper's embedded Tripadvisor rating/review count and total prices.
+1. Replace the fixed Rome place ID with destination autocomplete and place resolution.
+2. Add itinerary places and walking/transit travel-time matrices.
+3. Persist normalized search snapshots and routing results in SQLite.
+4. Add compare and map views around the full filtered result set.
 5. Add itinerary transit/walking time after the automatic search flow works.
