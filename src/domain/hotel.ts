@@ -24,6 +24,7 @@ export type HotelOffer = {
   longitude?: number
   tripadvisor?: TripadvisorSnapshot
   itineraryMinutes?: number
+  itineraryDistanceKm?: number
   sourceUrl?: string
 }
 

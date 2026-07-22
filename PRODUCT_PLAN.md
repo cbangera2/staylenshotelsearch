@@ -491,7 +491,7 @@ The current recommendation is shown first for each question.
 ## Immediate next actions
 
 1. Replace the fixed Rome place ID with destination autocomplete and place resolution.
-2. Add itinerary places and walking/transit travel-time matrices.
+2. Replace the implemented straight-line itinerary score with local walking/transit travel-time matrices.
 3. Persist normalized search snapshots and routing results in SQLite.
-4. Add compare and map views around the full filtered result set.
-5. Add itinerary transit/walking time after the automatic search flow works.
+4. Add a compare view alongside the implemented map of the full filtered result set.
+5. Add itinerary transit/walking time after validating the current place-and-map workflow.

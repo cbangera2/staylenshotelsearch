@@ -106,6 +106,11 @@ function formatReason(
   }
   if (hotel.itineraryMinutes !== undefined && components.location >= 0.7) {
     reasons.push(`${Math.round(hotel.itineraryMinutes)} min typical trip`)
+  } else if (
+    hotel.itineraryDistanceKm !== undefined &&
+    components.location >= 0.7
+  ) {
+    reasons.push(`${hotel.itineraryDistanceKm.toFixed(1)} km average to places`)
   }
 
   return reasons.length > 0 ? reasons.slice(0, 3) : ['Balanced overall match']
@@ -123,6 +128,9 @@ export function rankHotels(
     .filter((value): value is number => value !== undefined)
   const tripMinutes = hotels
     .map((hotel) => hotel.itineraryMinutes)
+    .filter((value): value is number => value !== undefined)
+  const tripDistances = hotels
+    .map((hotel) => hotel.itineraryDistanceKm)
     .filter((value): value is number => value !== undefined)
   const reviewCounts = hotels
     .map((hotel) => hotel.tripadvisor?.reviewCount)
@@ -142,7 +150,10 @@ export function rankHotels(
         quality: qualityScore(hotel, destinationMean),
         popularity: popularityScore(hotel, reviewCount95),
         price: inverseRangeScore(hotel.totalPrice?.amount, totals),
-        location: inverseRangeScore(hotel.itineraryMinutes, tripMinutes),
+        location:
+          hotel.itineraryMinutes !== undefined
+            ? inverseRangeScore(hotel.itineraryMinutes, tripMinutes)
+            : inverseRangeScore(hotel.itineraryDistanceKm, tripDistances),
       }
       const score =
         components.quality * normalizedWeights.quality +
@@ -161,4 +172,3 @@ export function rankHotels(
     .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name))
     .map((hotel, index) => ({ ...hotel, rank: index + 1 }))
 }
-

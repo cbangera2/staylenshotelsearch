@@ -9,7 +9,10 @@ import {
   paginateHotels,
   type AmenityFilterKey,
 } from '../domain/filtering'
+import { HotelMap } from '../components/hotel-map'
 import type { HotelOffer, RankingWeights } from '../domain/hotel'
+import { addItineraryDistances } from '../domain/itinerary'
+import type { ItineraryPlace } from '../domain/place'
 import { createRandomStaySearch } from '../domain/random-search'
 import { rankHotels } from '../domain/ranking'
 import type { HopperSearchQuery } from '../integrations/hopper'
@@ -24,7 +27,7 @@ const weightOptions: Array<{
   { key: 'quality', label: 'Review quality', hint: 'Confidence-adjusted rating' },
   { key: 'popularity', label: 'Popularity', hint: 'Review volume, logarithmically' },
   { key: 'price', label: 'Price', hint: 'Whole-stay value' },
-  { key: 'location', label: 'Trip location', hint: 'Travel time to your places' },
+  { key: 'location', label: 'Trip location', hint: 'Average distance to your places' },
 ]
 
 function formatMoney(amount?: number, currency = 'USD') {
@@ -130,8 +133,21 @@ function Home() {
   const [pageSize, setPageSize] = useState(25)
   const [filtersExpanded, setFiltersExpanded] = useState(false)
   const [rankingExpanded, setRankingExpanded] = useState(false)
-  const filteredHotels = useMemo(() => filterHotels(hotels, filters), [hotels, filters])
-  const hasItineraryData = hotels.some(({ itineraryMinutes }) => itineraryMinutes !== undefined)
+  const [itineraryPlaces, setItineraryPlaces] = useState<ItineraryPlace[]>([])
+  const [placeMessage, setPlaceMessage] = useState<string>()
+  const [isAddingPlace, setIsAddingPlace] = useState(false)
+  const hotelsWithItinerary = useMemo(
+    () => addItineraryDistances(hotels, itineraryPlaces),
+    [hotels, itineraryPlaces],
+  )
+  const filteredHotels = useMemo(
+    () => filterHotels(hotelsWithItinerary, filters),
+    [hotelsWithItinerary, filters],
+  )
+  const hasItineraryData = hotelsWithItinerary.some(
+    ({ itineraryMinutes, itineraryDistanceKm }) =>
+      itineraryMinutes !== undefined || itineraryDistanceKm !== undefined,
+  )
   const effectiveWeights = useMemo(
     () => ({ ...weights, location: hasItineraryData ? weights.location : 0 }),
     [weights, hasItineraryData],
@@ -328,8 +344,97 @@ function Home() {
             )}
           </section>
 
-          <section className="panel results-panel" aria-labelledby="results-heading">
+          <section className="panel itinerary-panel" aria-labelledby="itinerary-heading">
             <div className="step-number">02</div>
+            <div className="panel-heading">
+              <div>
+                <p className="section-kicker">Build your trip</p>
+                <h2 id="itinerary-heading">Places you’ll visit</h2>
+              </div>
+              <span className="privacy-note">Free OpenStreetMap lookup</span>
+            </div>
+            <p className="itinerary-copy">
+              Add landmarks, neighborhoods, or stations. We’ll pin them on the map and favor hotels closer to your whole trip.
+            </p>
+            <form
+              className="place-search-form"
+              onSubmit={async (event) => {
+                event.preventDefault()
+                const form = event.currentTarget
+                const query = String(new FormData(form).get('place') ?? '').trim()
+                if (!query) return
+                if (itineraryPlaces.length >= 5) {
+                  setPlaceMessage('Remove a place before adding another (five maximum).')
+                  return
+                }
+                setIsAddingPlace(true)
+                setPlaceMessage(`Finding “${query}”…`)
+                try {
+                  const response = await fetch(`/api/geocode?q=${encodeURIComponent(query)}`)
+                  const result = await response.json() as {
+                    places?: ItineraryPlace[]
+                    error?: string
+                  }
+                  if (!response.ok) throw new Error(result.error ?? 'Place lookup failed.')
+                  const place = result.places?.find(
+                    (candidate) => !itineraryPlaces.some(({ id }) => id === candidate.id),
+                  )
+                  if (!place) {
+                    setPlaceMessage(result.places?.length
+                      ? 'That place is already in your trip.'
+                      : `No place found for “${query}”. Try a more specific name.`)
+                    return
+                  }
+                  setItineraryPlaces((current) => [...current, place])
+                  setPlaceMessage(`${place.label.split(',')[0]} added. The map and ranking are updated.`)
+                  form.reset()
+                } catch (error) {
+                  setPlaceMessage(error instanceof Error ? error.message : 'Place lookup failed.')
+                } finally {
+                  setIsAddingPlace(false)
+                }
+              }}
+            >
+              <label className="field">
+                <span>Place in Rome</span>
+                <input
+                  name="place"
+                  placeholder="Colosseum, Vatican Museums, Roma Termini…"
+                  autoComplete="off"
+                />
+              </label>
+              <button className="place-add-button" type="submit" disabled={isAddingPlace}>
+                {isAddingPlace ? 'Finding…' : 'Add place'} <span aria-hidden="true">+</span>
+              </button>
+            </form>
+            {placeMessage && <p className="place-message" role="status">{placeMessage}</p>}
+            {itineraryPlaces.length > 0 && (
+              <ol className="place-chips" aria-label="Places in your trip">
+                {itineraryPlaces.map((place, index) => (
+                  <li className="place-chip" key={place.id} title={place.label}>
+                    <span className="place-number">{index + 1}</span>
+                    <span className="place-name">{place.label.split(',')[0]}</span>
+                    <button
+                      type="button"
+                      aria-label={`Remove ${place.label}`}
+                      onClick={() => {
+                        setItineraryPlaces((current) => current.filter(({ id }) => id !== place.id))
+                        setPlaceMessage(`${place.label.split(',')[0]} removed.`)
+                      }}
+                    >
+                      ×
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            )}
+            <p className="osm-attribution">
+              Place data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>. Current trip fit uses straight-line distance; transit routing comes next.
+            </p>
+          </section>
+
+          <section className="panel results-panel" aria-labelledby="results-heading">
+            <div className="step-number">03</div>
             <div className="panel-heading results-heading-row">
               <div>
                 <p className="section-kicker">The useful shortlist</p>
@@ -377,6 +482,20 @@ function Home() {
                       <option value="100">100</option>
                     </select>
                   </label>
+                </div>
+                <div className="map-section">
+                  <div className="map-heading">
+                    <div>
+                      <span>Map view</span>
+                      <strong>{rankedHotels.length} filtered hotels</strong>
+                    </div>
+                    <p>
+                      {itineraryPlaces.length > 0
+                        ? `${itineraryPlaces.length} trip ${itineraryPlaces.length === 1 ? 'place' : 'places'} pinned`
+                        : 'Add places above to compare location'}
+                    </p>
+                  </div>
+                  <HotelMap hotels={rankedHotels} places={itineraryPlaces} />
                 </div>
                 <div className="hotel-list">
                 {pagination.items.map((hotel) => (
@@ -660,7 +779,9 @@ function Home() {
                       <small>
                         {option.key === 'location' && !hasItineraryData
                           ? 'Add itinerary places to enable'
-                          : option.hint}
+                          : option.key === 'location'
+                            ? 'Average straight-line distance to places'
+                            : option.hint}
                       </small>
                     </span>
                     <output>

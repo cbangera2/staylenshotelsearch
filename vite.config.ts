@@ -6,6 +6,7 @@ import viteReact from '@vitejs/plugin-react'
 
 const config = defineConfig({
   resolve: { tsconfigPaths: true },
+  optimizeDeps: { exclude: ['fsevents'] },
   plugins: [tanstackStart(), viteReact()],
 })
 
