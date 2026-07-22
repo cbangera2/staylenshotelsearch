@@ -153,7 +153,7 @@ export async function searchHopperInBrowser(
   const context = await getBrowserContext()
   const page = await context.newPage()
   const hotels = new Map<string, HotelOffer>()
-  const maxPages = query.maxPages ?? 75
+  const maxPages = query.maxPages ?? 25
   let resolveInitialExchange:
     | ((exchange: {
         endpoint: string

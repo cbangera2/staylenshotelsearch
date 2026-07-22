@@ -22,11 +22,23 @@ button { color: inherit; }
 }
 
 .topbar {
+  position: relative;
   display: flex;
   align-items: center;
+  justify-content: space-between;
   min-height: 84px;
   border-bottom: 1px solid rgba(21, 43, 39, 0.16);
 }
+
+.settings-menu { position: relative; }
+.settings-menu summary { display: inline-flex; align-items: center; gap: 7px; padding: 9px 11px; border: 1px solid rgba(21, 43, 39, 0.15); border-radius: 10px; background: rgba(255, 253, 248, 0.55); font-size: 0.75rem; font-weight: 800; list-style: none; cursor: pointer; }
+.settings-menu summary::-webkit-details-marker { display: none; }
+.settings-menu summary:hover { border-color: #ec5f3b; color: #d94f2e; }
+.settings-menu[open] summary { border-color: #15332c; background: #15332c; color: #fffdf8; }
+.settings-popover { position: absolute; z-index: 30; top: calc(100% + 10px); right: 0; width: min(310px, calc(100vw - 40px)); padding: 20px; border: 1px solid rgba(21, 43, 39, 0.15); border-radius: 14px; background: #fffdf8; box-shadow: 0 18px 45px rgba(21, 43, 39, 0.18); }
+.settings-popover .section-kicker { margin-bottom: 15px; }
+.settings-popover input { background: #f8f5ee; }
+.settings-popover small { display: block; margin-top: 10px; color: #75817c; font-size: 0.69rem; line-height: 1.45; }
 
 .brand {
   display: inline-flex;
@@ -121,7 +133,7 @@ button { color: inherit; }
 
 .hotel-search-form {
   display: grid;
-  grid-template-columns: minmax(180px, 1.4fr) repeat(2, minmax(135px, 0.8fr)) repeat(3, 88px);
+  grid-template-columns: minmax(190px, 1.5fr) repeat(2, minmax(145px, 0.8fr)) repeat(2, 92px);
   gap: 12px;
   margin-top: 30px;
 }
