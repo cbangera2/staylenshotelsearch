@@ -13,7 +13,12 @@ export const Route = createRootRoute({
         content: 'width=device-width, initial-scale=1',
       },
       {
-        title: 'TanStack Start Starter',
+        title: 'Staylens · Hotel search ranked for your trip',
+      },
+      {
+        name: 'description',
+        content:
+          'A local, independent hotel ranking tool for Hopper searches, trusted reviews, total price, and itinerary travel time.',
       },
     ],
     links: [
