@@ -309,8 +309,8 @@ Local web app
 
 ### Suggested stack
 
-- App: Next.js + TypeScript running on localhost.
-- Database: SQLite with Prisma or Drizzle. Store coordinates as ordinary numeric columns; the initial dataset does not require PostGIS.
+- App: TanStack Start + React + TypeScript running on localhost. Use server functions/routes for local file, database, and external API boundaries; do not enable experimental React Server Components.
+- Database: SQLite with Drizzle once persistence is needed. Store coordinates as ordinary numeric columns; the initial dataset does not require PostGIS.
 - Files: gitignored `data/` for the database, raw/sanitized HAR files, and cached fixtures.
 - Ranking experiments: a small TypeScript test harness; add Python only if it becomes genuinely useful.
 - Diagnostics: local structured logs showing parser version, missing fields, match confidence, route failures, and component scores.
