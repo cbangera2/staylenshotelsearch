@@ -144,10 +144,10 @@ itinerary_minutes(h) = sum(weight_i * travel_minutes(h, i)) / sum(weight_i)
 
 Also track the worst important trip. A hotel with a good average but one terrible trip to a must-visit place should be penalized or excluded when the user sets a maximum.
 
-Use a two-stage calculation to control route API cost:
+Use a two-stage calculation to keep local routing work bounded:
 
 1. Use geographic distance or a street/transit-station heuristic to reduce hundreds of hotels to roughly 40–75 candidates.
-2. Request route matrices for those candidates, cache by origin/destination/mode/time bucket, then rank the final set.
+2. Calculate route matrices for those candidates with a free/open local router, cache by origin/destination/mode/time bucket, then rank the final set.
 
 For searches far in the future, label transit times as representative estimates. Transit schedules and service disruptions can change.
 
@@ -217,9 +217,9 @@ Avoid scraping hundreds of Tripadvisor pages on every search. It is slower, more
 
 ### Places and routes
 
-Google Maps Platform is the easiest high-quality option for itinerary pins and routes. Its [Routes API](https://developers.google.com/maps/documentation/routes/reference/rest) supports route matrices, and its [transit route documentation](https://developers.google.com/maps/documentation/routes/transit-route) describes transit-specific constraints. Put the API key in a local environment file, restrict it, and set a small billing/quota cap.
+The product has a hard zero-cost constraint: do not require Google Maps billing, paid tile services, or metered routing APIs.
 
-Potential lower-cost or region-specific alternatives include Mapbox, HERE, OpenRouteService for non-transit modes, and local/open GTFS feeds for transit. A GTFS-based router offers more control but creates a major data-ingestion and operations project; it should not be the default MVP choice.
+Render maps with MapLibre GL JS. For the early personal build, use low-volume OpenStreetMap tiles with visible attribution and a configurable tile URL; later, download destination extracts as local PMTiles if reliability or tile-policy limits become an issue. Use coordinate distance immediately. Add local walking/transit routing with OpenStreetMap plus GTFS data through an open-source router such as OpenTripPlanner only after the map and itinerary workflow prove useful. No feature may silently introduce a paid dependency or require an API key.
 
 ## Hopper HAR research workflow
 
@@ -364,7 +364,7 @@ Because the app is local, accounts and anonymous sessions are unnecessary. Keep 
 3. Normalize and deduplicate available offers; choose a representative offer per property while retaining alternatives.
 4. Join to canonical properties and Tripadvisor snapshots.
 5. Apply hard filters and a cheap geospatial candidate pass.
-6. Fetch missing route matrix cells for the remaining candidates.
+6. Calculate missing local route matrix cells for the remaining candidates.
 7. Compute component scores, rank, and generate explanations.
 8. Render the ranked page; optionally refine route-based ranks as route calls finish.
 9. Refresh an offer before handoff so stale prices are caught visibly.
@@ -411,7 +411,7 @@ The search response should include component scores, explanation text, data fres
 - Add a local Chrome-controlled adapter for automatic Hopper searches.
 - Build filters, ranked cards, score explanations, and compare view.
 - Add itinerary place input and a map.
-- Integrate walking/transit route matrices with caching and a quota cap.
+- Integrate free/open walking and transit routing with local caching.
 - Add a manual property-match correction screen.
 - Open the original Hopper listing/search for final verification and booking.
 
@@ -460,7 +460,7 @@ This does not need growth or conversion metrics. It succeeds if:
 - Whole-stay price and fee completeness are clear.
 - Itinerary travel-time calculations change decisions in a useful way.
 - A stale/broken Hopper integration is diagnosable with a fresh local HAR without exposing it or changing the product workflow.
-- Route/API cost remains negligible for personal usage.
+- Map, place, and routing features have zero service cost and require no paid API key.
 
 ## Major risks and mitigations
 
@@ -471,7 +471,7 @@ This does not need growth or conversion metrics. It succeeds if:
 | Tripadvisor enrichment disappears | Hopper may stop returning review signals | Add the official Tripadvisor API or a small manual cache only if needed |
 | Incorrect property matching | Shows another property's reputation and destroys trust | Confidence thresholds, manual review, precision-first suppression |
 | Incomplete or stale pricing | Makes rankings misleading | Rank whole-stay totals, label completeness, refresh before handoff |
-| Route API cost/latency | Hotel × place matrices grow quickly | Geographic pre-filter, batching, time-bucket cache, quota limits |
+| Local routing latency | Hotel × place matrices grow quickly | Geographic pre-filter, batching, time-bucket cache, and persisted local results |
 | Future transit uncertainty | Schedules can change | Label representative times and allow walking/distance fallback |
 | Overbuilding | A personal utility turns into a months-long platform project | Ship the CLI/table first, then add only UI that saves real trip-planning time |
 | Local privacy | HARs and itineraries reveal browsing and travel intent | Local-only storage, gitignore, clear-cache command, no analytics |

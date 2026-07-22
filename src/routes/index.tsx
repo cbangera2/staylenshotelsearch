@@ -43,6 +43,63 @@ function formatMoney(amount?: number, currency = 'USD') {
   }).format(amount)
 }
 
+type HopperStreamEvent =
+  | { type: 'progress'; hotels: HotelOffer[]; responseCount: number }
+  | {
+      type: 'complete'
+      hotelCount: number
+      responseCount: number
+      truncated: boolean
+    }
+  | { type: 'error'; error: string }
+
+async function streamHopperSearch(
+  query: HopperSearchQuery,
+  onProgress: (hotels: HotelOffer[], responseCount: number) => void,
+) {
+  const response = await fetch('/api/hopper-search', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(query),
+  })
+  if (!response.ok || !response.body) {
+    const result = (await response.json().catch(() => null)) as
+      | { error?: string }
+      | null
+    throw new Error(result?.error ?? 'Hopper search failed.')
+  }
+
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+  let completion:
+    | Extract<HopperStreamEvent, { type: 'complete' }>
+    | undefined
+
+  while (true) {
+    const { value, done } = await reader.read()
+    buffer += decoder.decode(value, { stream: !done })
+    const lines = buffer.split('\n')
+    buffer = lines.pop() ?? ''
+
+    for (const line of lines) {
+      if (!line) continue
+      const event = JSON.parse(line) as HopperStreamEvent
+      if (event.type === 'progress') {
+        onProgress(event.hotels, event.responseCount)
+      } else if (event.type === 'error') {
+        throw new Error(event.error)
+      } else {
+        completion = event
+      }
+    }
+    if (done) break
+  }
+
+  if (!completion) throw new Error('Hopper search ended before completion.')
+  return completion
+}
+
 function Home() {
   const [weights, setWeights] = useState<RankingWeights>({
     quality: 40,
@@ -137,24 +194,23 @@ function Home() {
                 }
                 setHotels([])
                 setIsSearching(true)
-                setConnectorMessage('Opening a local Chrome window and waiting for Hopper results…')
+                setConnectorMessage('Opening local Chrome and requesting the first Hopper page…')
                 try {
-                  const response = await fetch('/api/hopper-search', {
-                    method: 'POST',
-                    headers: { 'content-type': 'application/json' },
-                    body: JSON.stringify(query),
-                  })
-                  const result = (await response.json()) as {
-                    hotels?: HotelOffer[]
-                    responseCount?: number
-                    error?: string
-                  }
-                  if (!response.ok || !result.hotels) {
-                    throw new Error(result.error ?? 'Hopper search failed.')
-                  }
-                  setHotels(result.hotels)
+                  const result = await streamHopperSearch(
+                    query,
+                    (nextHotels, responseCount) => {
+                      setHotels((current) => {
+                        const merged = new Map(current.map((hotel) => [hotel.id, hotel]))
+                        for (const hotel of nextHotels) merged.set(hotel.id, hotel)
+                        return [...merged.values()]
+                      })
+                      setConnectorMessage(
+                        `Loading Hopper page ${responseCount}… Results are ready to explore below.`,
+                      )
+                    },
+                  )
                   setConnectorMessage(
-                    `Received ${result.hotels.length} hotels from ${result.responseCount ?? 1} Hopper result page${result.responseCount === 1 ? '' : 's'}.`,
+                    `Complete: ${result.hotelCount} hotels from ${result.responseCount} Hopper pages${result.truncated ? ' (safety limit reached)' : ''}.`,
                   )
                 } catch (error) {
                   setConnectorMessage(
@@ -186,7 +242,7 @@ function Home() {
                 <input name="rooms" type="number" min="1" max="8" defaultValue="1" />
               </label>
               <button className="primary-button" type="submit" disabled={isSearching}>
-                {isSearching ? 'Waiting for Hopper…' : 'Search Hopper'} <span aria-hidden="true">→</span>
+                {isSearching ? 'Loading Hopper pages…' : 'Search Hopper'} <span aria-hidden="true">→</span>
               </button>
             </form>
             {connectorMessage && (

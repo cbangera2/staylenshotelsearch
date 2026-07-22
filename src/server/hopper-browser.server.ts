@@ -55,7 +55,15 @@ async function getBrowserContext() {
   return browserState.contextPromise
 }
 
-export async function searchHopperInBrowser(query: HopperSearchQuery) {
+export type HopperSearchProgress = {
+  hotels: HotelOffer[]
+  responseCount: number
+}
+
+export async function searchHopperInBrowser(
+  query: HopperSearchQuery,
+  onProgress?: (progress: HopperSearchProgress) => void | Promise<void>,
+) {
   const context = await getBrowserContext()
   const page = await context.newPage()
   const hotels = new Map<string, HotelOffer>()
@@ -120,6 +128,8 @@ export async function searchHopperInBrowser(query: HopperSearchQuery) {
 
     const initialPage = parseHopperSearchResponse(exchange.responseBody, query)
     for (const hotel of initialPage.hotels) hotels.set(hotel.id, hotel)
+    let responseCount = 1
+    await onProgress?.({ hotels: initialPage.hotels, responseCount })
 
     const allowedHeaders = [
       'accept',
@@ -132,18 +142,17 @@ export async function searchHopperInBrowser(query: HopperSearchQuery) {
         exchange.headers[name] ? [[name, exchange.headers[name]]] : [],
       ),
     )
-    const followUpPages = await page.evaluate(
-      async ({ endpoint, headers, initialBody, initialToken, maxPages }) => {
-        const pages: unknown[] = []
-        const seenTokens = new Set<string>()
-        let nextPageToken = initialToken
-
-        while (
-          nextPageToken &&
-          !seenTokens.has(nextPageToken) &&
-          pages.length < maxPages
-        ) {
-          seenTokens.add(nextPageToken)
+    const seenTokens = new Set<string>()
+    let nextPageToken = initialPage.nextPageToken
+    let followUpCount = 0
+    while (
+      nextPageToken &&
+      !seenTokens.has(nextPageToken) &&
+      followUpCount < 250
+    ) {
+      seenTokens.add(nextPageToken)
+      const payload = await page.evaluate(
+        async ({ endpoint, headers, initialBody, nextPageToken }) => {
           const response = await fetch(endpoint, {
             method: 'POST',
             credentials: 'include',
@@ -159,33 +168,27 @@ export async function searchHopperInBrowser(query: HopperSearchQuery) {
             throw new Error(`Hopper pagination failed with HTTP ${response.status}.`)
           }
 
-          const payload = (await response.json()) as {
-            nextPageToken?: string | null
-          }
-          pages.push(payload)
-          nextPageToken = payload.nextPageToken ?? undefined
-        }
-
-        return pages
-      },
-      {
-        endpoint: exchange.endpoint,
-        headers,
-        initialBody: exchange.requestBody,
-        initialToken: initialPage.nextPageToken,
-        maxPages: 250,
-      },
-    )
-
-    for (const payload of followUpPages) {
+          return (await response.json()) as unknown
+        },
+        {
+          endpoint: exchange.endpoint,
+          headers,
+          initialBody: exchange.requestBody,
+          nextPageToken,
+        },
+      )
       const result = parseHopperSearchResponse(payload, query)
       for (const hotel of result.hotels) hotels.set(hotel.id, hotel)
+      followUpCount += 1
+      responseCount += 1
+      nextPageToken = result.nextPageToken
+      await onProgress?.({ hotels: result.hotels, responseCount })
     }
 
     return {
       hotels: [...hotels.values()],
-      responseCount: followUpPages.length + 1,
-      truncated: followUpPages.length === 250,
+      responseCount,
+      truncated: followUpCount === 250,
     }
   } finally {
     await page.close().catch(() => {})
