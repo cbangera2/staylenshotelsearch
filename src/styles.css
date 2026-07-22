@@ -225,10 +225,16 @@ button { color: inherit; }
 .filters-toggle span { display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: #ec5f3b; color: white; font-size: 0.64rem; }
 .filter-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 10px; margin-top: 22px; }
 .filter-grid .field input, .filter-grid .field select { min-height: 44px; background: #fffdf8; }
-.filter-wide { grid-column: 1 / -1; }
 .checkbox-list { display: grid; gap: 10px; margin-top: 20px; }
 .checkbox-filter { display: flex; align-items: center; gap: 10px; font-size: 0.8rem; font-weight: 700; cursor: pointer; }
 .checkbox-filter input { width: 17px; height: 17px; margin: 0; accent-color: #ec5f3b; }
+.star-filters { margin: 22px 0 0; padding: 18px 0 0; border: 0; border-top: 1px solid rgba(21, 43, 39, 0.12); }
+.star-filters legend { padding: 0; color: #77817d; font-size: 0.68rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+.star-filter-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 13px; }
+.star-filter { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 7px; min-height: 32px; font-size: 0.75rem; font-weight: 700; cursor: pointer; }
+.star-filter input { width: 16px; height: 16px; margin: 0; accent-color: #ec5f3b; }
+.star-filter small { min-width: 24px; padding: 2px 5px; border-radius: 999px; background: #eee9df; color: #6d7773; text-align: center; font-size: 0.62rem; font-weight: 500; }
+.star-filter:has(input:disabled) { cursor: default; opacity: 0.4; }
 .amenity-filters { margin: 22px 0 0; padding: 18px 0 0; border: 0; border-top: 1px solid rgba(21, 43, 39, 0.12); }
 .amenity-filters legend { padding: 0; color: #77817d; font-size: 0.68rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
 .amenity-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px 8px; margin-top: 13px; }

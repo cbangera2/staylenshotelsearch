@@ -64,6 +64,7 @@ export type HotelFilters = {
   minTripadvisorRating?: number
   minReviewCount?: number
   minStars?: number
+  starRatings: number[]
   propertyType?: string
   freeCancellation: boolean
   payAtCheckIn: boolean
@@ -76,6 +77,7 @@ export const emptyHotelFilters: HotelFilters = {
   payAtCheckIn: false,
   breakfast: false,
   amenities: [],
+  starRatings: [],
 }
 
 export function hotelMatchesAmenity(
@@ -107,6 +109,11 @@ export function filterHotels(hotels: HotelOffer[], filters: HotelFilters) {
     if (
       filters.minStars !== undefined &&
       (hotel.starRating === undefined || hotel.starRating < filters.minStars)
+    ) return false
+    if (
+      filters.starRatings.length > 0 &&
+      (hotel.starRating === undefined ||
+        !filters.starRatings.includes(Math.round(hotel.starRating)))
     ) return false
     if (filters.propertyType && hotel.propertyType !== filters.propertyType) return false
     if (filters.freeCancellation && !hotel.freeCancellation) return false

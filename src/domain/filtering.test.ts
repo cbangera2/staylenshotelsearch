@@ -49,6 +49,21 @@ describe('hotel filtering', () => {
       }).map(({ id }) => id),
     ).toEqual(['one'])
   })
+
+  it('treats selected star classes as alternatives', () => {
+    expect(
+      filterHotels(hotels, {
+        ...emptyHotelFilters,
+        starRatings: [3, 4],
+      }).map(({ id }) => id),
+    ).toEqual(['one', 'two'])
+    expect(
+      filterHotels(hotels, {
+        ...emptyHotelFilters,
+        starRatings: [4],
+      }).map(({ id }) => id),
+    ).toEqual(['one'])
+  })
 })
 
 describe('result pagination', () => {

@@ -122,6 +122,7 @@ function Home() {
   const [filters, setFilters] = useState(() => ({
     ...emptyHotelFilters,
     amenities: [...emptyHotelFilters.amenities],
+    starRatings: [...emptyHotelFilters.starRatings],
   }))
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(25)
@@ -154,15 +155,26 @@ function Home() {
     ) as Record<AmenityFilterKey, number>,
     [hotels],
   )
+  const starCounts = useMemo(
+    () => Object.fromEntries(
+      [5, 4, 3, 2, 1].map((rating) => [
+        rating,
+        hotels.filter(({ starRating }) =>
+          starRating !== undefined && Math.round(starRating) === rating,
+        ).length,
+      ]),
+    ) as Record<number, number>,
+    [hotels],
+  )
   const activeFilterCount = [
     filters.maxTotalPrice,
     filters.minTripadvisorRating,
     filters.minReviewCount,
-    filters.minStars,
     filters.propertyType,
     filters.freeCancellation || undefined,
     filters.payAtCheckIn || undefined,
     filters.breakfast || undefined,
+    ...filters.starRatings,
     ...filters.amenities,
   ].filter((value) => value !== undefined && value !== '').length
 
@@ -484,21 +496,6 @@ function Home() {
                 />
               </label>
               <label className="field">
-                <span>Min stars</span>
-                <input
-                  type="number"
-                  min="1"
-                  max="5"
-                  step="0.5"
-                  placeholder="Any"
-                  value={filters.minStars ?? ''}
-                  onChange={(event) => setFilters((current) => ({
-                    ...current,
-                    minStars: event.target.value ? Number(event.target.value) : undefined,
-                  }))}
-                />
-              </label>
-              <label className="field filter-wide">
                 <span>Property type</span>
                 <select
                   value={filters.propertyType ?? ''}
@@ -516,6 +513,32 @@ function Home() {
                 </select>
               </label>
               </div>
+              <fieldset className="star-filters">
+                <legend>Hotel class</legend>
+                <div className="star-filter-grid">
+                  {[5, 4, 3, 2, 1].map((rating) => {
+                    const checked = filters.starRatings.includes(rating)
+                    const count = starCounts[rating]
+                    return (
+                      <label className="star-filter" key={rating}>
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          disabled={hotels.length > 0 && count === 0}
+                          onChange={() => setFilters((current) => ({
+                            ...current,
+                            starRatings: checked
+                              ? current.starRatings.filter((star) => star !== rating)
+                              : [...current.starRatings, rating],
+                          }))}
+                        />
+                        <span>{rating} star{rating === 1 ? '' : 's'}</span>
+                        {hotels.length > 0 && <small>{count}</small>}
+                      </label>
+                    )
+                  })}
+                </div>
+              </fieldset>
               <div className="checkbox-list">
               {([
                 ['freeCancellation', 'Free cancellation'],
@@ -564,7 +587,11 @@ function Home() {
               <button
                 className="filter-reset"
                 type="button"
-                onClick={() => setFilters({ ...emptyHotelFilters, amenities: [] })}
+                onClick={() => setFilters({
+                  ...emptyHotelFilters,
+                  amenities: [],
+                  starRatings: [],
+                })}
               >
                 Clear filters
               </button>
