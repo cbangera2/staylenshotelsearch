@@ -267,6 +267,9 @@ button { color: inherit; }
 .hotel-metadata { display: block; margin-top: 5px; color: #49665c; font-size: 0.7rem; text-transform: capitalize; }
 .review-summary { display: block; margin-top: 5px; color: #77827d; font-size: 0.7rem; }
 .review-summary strong { color: #2a6852; }
+.show-on-map-button { display: inline-flex; align-items: center; gap: 5px; margin-top: 9px; padding: 0; border: 0; background: transparent; color: #d94f2e; font-size: 0.69rem; font-weight: 800; cursor: pointer; }
+.show-on-map-button:hover { text-decoration: underline; text-underline-offset: 3px; }
+.show-on-map-button span { font-size: 0.9rem; }
 .hotel-score, .hotel-price { display: flex; flex-direction: column; text-align: right; }
 .hotel-score strong { color: #2a8b66; font-family: Georgia, serif; font-size: 1.35rem; }
 .hotel-score span, .hotel-price span { color: #87908c; font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.06em; }

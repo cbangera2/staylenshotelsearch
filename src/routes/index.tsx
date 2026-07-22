@@ -150,6 +150,8 @@ function Home() {
   const [hotels, setHotels] = useState<HotelOffer[]>([])
   const [isSearching, setIsSearching] = useState(false)
   const [maxHopperPages, setMaxHopperPages] = useState(25)
+  const [focusedHotelId, setFocusedHotelId] = useState<string>()
+  const [mapFocusRequestId, setMapFocusRequestId] = useState(0)
   const [destination, setDestination] = useState<DestinationOption | undefined>(defaultDestination)
   const [destinationQuery, setDestinationQuery] = useState(defaultDestination.searchTerm)
   const [filters, setFilters] = useState(() => ({
@@ -556,7 +558,7 @@ function Home() {
                     </select>
                   </label>
                 </div>
-                <div className="map-section">
+                <div className="map-section" id="hotel-map-section">
                   <div className="map-heading">
                     <div>
                       <span>Map view</span>
@@ -568,7 +570,12 @@ function Home() {
                         : 'Add places above to compare location'}
                     </p>
                   </div>
-                  <HotelMap hotels={rankedHotels} places={itineraryPlaces} />
+                  <HotelMap
+                    hotels={rankedHotels}
+                    places={itineraryPlaces}
+                    focusedHotelId={focusedHotelId}
+                    focusRequestId={mapFocusRequestId}
+                  />
                   <p className="map-help">Click a cluster to zoom in. Click a hotel dot for price, reviews, trip distance, and its Hopper page.</p>
                 </div>
                 <div className="hotel-list">
@@ -598,6 +605,22 @@ function Home() {
                         <span className="review-summary">
                           <strong>{hotel.tripadvisor.rating.toFixed(1)}</strong> Tripadvisor · {hotel.tripadvisor.reviewCount.toLocaleString()} reviews
                         </span>
+                      )}
+                      {hotel.latitude !== undefined && hotel.longitude !== undefined && (
+                        <button
+                          className="show-on-map-button"
+                          type="button"
+                          onClick={() => {
+                            setFocusedHotelId(hotel.id)
+                            setMapFocusRequestId((requestId) => requestId + 1)
+                            document.getElementById('hotel-map-section')?.scrollIntoView({
+                              behavior: 'smooth',
+                              block: 'center',
+                            })
+                          }}
+                        >
+                          <span aria-hidden="true">⌖</span> Show on map
+                        </button>
                       )}
                     </div>
                     <div className="hotel-score">

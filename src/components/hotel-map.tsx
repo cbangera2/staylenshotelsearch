@@ -91,9 +91,13 @@ function syncMap(
 export function HotelMap({
   hotels,
   places,
+  focusedHotelId,
+  focusRequestId,
 }: {
   hotels: RankedHotel[]
   places: ItineraryPlace[]
+  focusedHotelId?: string
+  focusRequestId?: number
 }) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap>()
@@ -101,6 +105,7 @@ export function HotelMap({
   const placeMarkersRef = useRef<Marker[]>([])
   const hotelsRef = useRef(hotels)
   const placesRef = useRef(places)
+  const focusedHotelIdRef = useRef(focusedHotelId)
   const fittedRef = useRef(false)
   const placeKeyRef = useRef('')
   const [mapError, setMapError] = useState<string>()
@@ -108,6 +113,7 @@ export function HotelMap({
   const selectedHotel = hotels.find(({ id }) => id === selectedHotelId)
   hotelsRef.current = hotels
   placesRef.current = places
+  focusedHotelIdRef.current = focusedHotelId
 
   useEffect(() => {
     let active = true
@@ -224,6 +230,19 @@ export function HotelMap({
             placeMarkersRef.current,
             true,
           )
+          const focusedHotel = hotelsRef.current.find(
+            ({ id }) => id === focusedHotelIdRef.current,
+          )
+          if (
+            focusedHotel?.latitude !== undefined &&
+            focusedHotel.longitude !== undefined
+          ) {
+            setSelectedHotelId(focusedHotel.id)
+            map.jumpTo({
+              center: [focusedHotel.longitude, focusedHotel.latitude],
+              zoom: 15,
+            })
+          }
         })
       })
       .catch(() => setMapError('The interactive map could not start in this browser.'))
@@ -247,6 +266,24 @@ export function HotelMap({
     placeKeyRef.current = placeKey
     syncMap(map, maplibre, hotels, places, placeMarkersRef.current, shouldFit)
   }, [hotels, places])
+
+  useEffect(() => {
+    if (!focusedHotelId) return
+    const map = mapRef.current
+    const hotel = hotels.find(({ id }) => id === focusedHotelId)
+    if (
+      !map ||
+      !map.isStyleLoaded() ||
+      hotel?.latitude === undefined ||
+      hotel.longitude === undefined
+    ) return
+    setSelectedHotelId(hotel.id)
+    map.flyTo({
+      center: [hotel.longitude, hotel.latitude],
+      zoom: 15,
+      duration: 700,
+    })
+  }, [focusRequestId, focusedHotelId, hotels])
 
   if (mapError) return <div className="map-error">{mapError}</div>
 
