@@ -125,10 +125,17 @@ function Home() {
   }))
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(25)
+  const [filtersExpanded, setFiltersExpanded] = useState(false)
+  const [rankingExpanded, setRankingExpanded] = useState(false)
   const filteredHotels = useMemo(() => filterHotels(hotels, filters), [hotels, filters])
+  const hasItineraryData = hotels.some(({ itineraryMinutes }) => itineraryMinutes !== undefined)
+  const effectiveWeights = useMemo(
+    () => ({ ...weights, location: hasItineraryData ? weights.location : 0 }),
+    [weights, hasItineraryData],
+  )
   const rankedHotels = useMemo(
-    () => rankHotels(filteredHotels, weights),
-    [filteredHotels, weights],
+    () => rankHotels(filteredHotels, effectiveWeights),
+    [filteredHotels, effectiveWeights],
   )
   const pagination = useMemo(
     () => paginateHotels(rankedHotels, currentPage, pageSize),
@@ -147,6 +154,17 @@ function Home() {
     ) as Record<AmenityFilterKey, number>,
     [hotels],
   )
+  const activeFilterCount = [
+    filters.maxTotalPrice,
+    filters.minTripadvisorRating,
+    filters.minReviewCount,
+    filters.minStars,
+    filters.propertyType,
+    filters.freeCancellation || undefined,
+    filters.payAtCheckIn || undefined,
+    filters.breakfast || undefined,
+    ...filters.amenities,
+  ].filter((value) => value !== undefined && value !== '').length
 
   useEffect(() => {
     setCurrentPage(1)
@@ -181,8 +199,8 @@ function Home() {
         <h1>Search hotels.<br />Rank for <em>your</em> trip.</h1>
         <p className="hero-copy">
           Staylens searches Hopper in the background, removes the noise, and
-          ranks hotels by trusted reviews, honest total price, and the places
-          you actually plan to visit.
+          ranks hotels by trusted reviews, honest total price, and the useful
+          filters Hopper leaves buried.
         </p>
       </section>
 
@@ -288,7 +306,7 @@ function Home() {
               <div className="empty-state">
                 <div className="empty-orbit" aria-hidden="true"><span>1</span><span>2</span><span>3</span></div>
                 <h3>Live results will land here.</h3>
-                <p>Staylens opens a dedicated local Chrome window, observes Hopper’s lodging response, and ranks the normalized results here.</p>
+                <p>Staylens searches Hopper invisibly, streams every result page, and ranks the normalized hotels here.</p>
                 <ol>
                   <li><span>1</span> Fetch Hopper inventory</li>
                   <li><span>2</span> Use Tripadvisor signals</li>
@@ -325,8 +343,13 @@ function Home() {
                   <article className="hotel-row" key={hotel.id}>
                     <div className="rank-number">{String(hotel.rank).padStart(2, '0')}</div>
                     <div className="hotel-main">
-                      <h3>{hotel.name}</h3>
-                      <p>{hotel.reasons.join(' · ')}</p>
+                      <h3>
+                        {hotel.sourceUrl ? (
+                          <a href={hotel.sourceUrl} target="_blank" rel="noreferrer">
+                            {hotel.name}
+                          </a>
+                        ) : hotel.name}
+                      </h3>
                       <span className="hotel-metadata">
                         {[
                           hotel.starRating ? `${hotel.starRating} star` : undefined,
@@ -339,8 +362,8 @@ function Home() {
                         ].filter(Boolean).join(' · ')}
                       </span>
                       {hotel.tripadvisor && (
-                        <span className="source-url">
-                          Tripadvisor {hotel.tripadvisor.rating.toFixed(1)} · {hotel.tripadvisor.reviewCount.toLocaleString()} reviews
+                        <span className="review-summary">
+                          <strong>{hotel.tripadvisor.rating.toFixed(1)}</strong> Tripadvisor · {hotel.tripadvisor.reviewCount.toLocaleString()} reviews
                         </span>
                       )}
                     </div>
@@ -350,7 +373,7 @@ function Home() {
                     </div>
                     <div className="hotel-price">
                       <strong>{formatMoney(hotel.totalPrice?.amount, hotel.totalPrice?.currency)}</strong>
-                      <span>{hotel.totalPrice ? 'captured total' : 'inspect source'}</span>
+                      <span>{hotel.totalPrice ? 'stay total' : 'inspect source'}</span>
                     </div>
                   </article>
                 ))}
@@ -398,9 +421,27 @@ function Home() {
 
         <aside className="side-column">
           <section className="panel filters-panel" aria-labelledby="filters-heading">
-            <p className="section-kicker">Hard filters</p>
-            <h2 id="filters-heading">Only show…</h2>
-            <div className="filter-grid">
+            <div className="filters-heading-row">
+              <div>
+                <p className="section-kicker">Hard filters</p>
+                <h2 id="filters-heading">Only show…</h2>
+              </div>
+              <button
+                className="filters-toggle"
+                type="button"
+                aria-expanded={filtersExpanded}
+                aria-controls="hotel-filter-controls"
+                onClick={() => setFiltersExpanded((expanded) => !expanded)}
+              >
+                {filtersExpanded ? 'Hide filters' : 'Show filters'}
+                {activeFilterCount > 0 && <span>{activeFilterCount}</span>}
+              </button>
+            </div>
+            <div
+              className={`filters-body${filtersExpanded ? ' expanded' : ''}`}
+              id="hotel-filter-controls"
+            >
+              <div className="filter-grid">
               <label className="field">
                 <span>Max stay price</span>
                 <input
@@ -474,8 +515,8 @@ function Home() {
                   ))}
                 </select>
               </label>
-            </div>
-            <div className="checkbox-list">
+              </div>
+              <div className="checkbox-list">
               {([
                 ['freeCancellation', 'Free cancellation'],
                 ['payAtCheckIn', 'Pay at property'],
@@ -493,8 +534,8 @@ function Home() {
                   <span>{label}</span>
                 </label>
               ))}
-            </div>
-            <fieldset className="amenity-filters">
+              </div>
+              <fieldset className="amenity-filters">
               <legend>Amenities from Hopper</legend>
               <div className="amenity-grid">
                 {amenityFilterDefinitions.map(({ key, label }) => {
@@ -519,36 +560,66 @@ function Home() {
                   )
                 })}
               </div>
-            </fieldset>
-            <button
-              className="filter-reset"
-              type="button"
-              onClick={() => setFilters({ ...emptyHotelFilters, amenities: [] })}
-            >
-              Clear filters
-            </button>
+              </fieldset>
+              <button
+                className="filter-reset"
+                type="button"
+                onClick={() => setFilters({ ...emptyHotelFilters, amenities: [] })}
+              >
+                Clear filters
+              </button>
+            </div>
           </section>
 
           <section className="panel priorities-panel" aria-labelledby="priorities-heading">
-            <p className="section-kicker">Ranking recipe</p>
-            <h2 id="priorities-heading">What matters?</h2>
-            <p className="aside-copy">Adjust the mix. Scores recalculate instantly and remain explainable.</p>
+            <div className="priorities-heading-row">
+              <div>
+                <p className="section-kicker">Ranking recipe</p>
+                <h2 id="priorities-heading">What matters?</h2>
+              </div>
+              <button
+                className="ranking-toggle"
+                type="button"
+                aria-expanded={rankingExpanded}
+                aria-controls="ranking-controls"
+                onClick={() => setRankingExpanded((expanded) => !expanded)}
+              >
+                {rankingExpanded ? 'Hide weights' : 'Tune ranking'}
+              </button>
+            </div>
+            <div
+              className={`ranking-body${rankingExpanded ? ' expanded' : ''}`}
+              id="ranking-controls"
+            >
+              <p className="aside-copy">Adjust the mix. Scores recalculate instantly and remain explainable.</p>
 
-            <div className="weight-list">
+              <div className="weight-list">
               {weightOptions.map((option) => (
-                <label className="weight-control" key={option.key}>
+                <label
+                  className={`weight-control${option.key === 'location' && !hasItineraryData ? ' disabled' : ''}`}
+                  key={option.key}
+                >
                   <span className="weight-heading">
                     <span>
                       <strong>{option.label}</strong>
-                      <small>{option.hint}</small>
+                      <small>
+                        {option.key === 'location' && !hasItineraryData
+                          ? 'Add itinerary places to enable'
+                          : option.hint}
+                      </small>
                     </span>
-                    <output>{weights[option.key]}%</output>
+                    <output>
+                      {option.key === 'location' && !hasItineraryData
+                        ? 'N/A'
+                        : `${weights[option.key]}%`}
+                    </output>
                   </span>
                   <input
                     type="range"
                     min="0"
                     max="100"
-                    value={weights[option.key]}
+                    disabled={option.key === 'location' && !hasItineraryData}
+                    value={option.key === 'location' && !hasItineraryData ? 0 : weights[option.key]}
                     onChange={(event) =>
                       setWeights((current) => ({
                         ...current,
@@ -558,19 +629,20 @@ function Home() {
                   />
                 </label>
               ))}
+              </div>
+              <button
+                className="text-button"
+                type="button"
+                onClick={() => setWeights({ quality: 40, popularity: 15, price: 25, location: 20 })}
+              >
+                Reset balanced recipe
+              </button>
             </div>
-            <button
-              className="text-button"
-              type="button"
-              onClick={() => setWeights({ quality: 40, popularity: 15, price: 25, location: 20 })}
-            >
-              Reset balanced recipe
-            </button>
           </section>
 
           <section className="tip-card">
             <span className="tip-label">How it works</span>
-            <p>Search once here. Staylens controls a dedicated local Chrome profile and returns only normalized hotel data.</p>
+            <p>Search once here. Staylens runs a temporary browser invisibly, streams normalized hotel data, then closes it.</p>
           </section>
 
           <section className="endpoint-card">

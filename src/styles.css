@@ -192,13 +192,17 @@ button { color: inherit; }
 .empty-state li span { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #152b27; color: white; font-size: 0.66rem; }
 
 .hotel-list { margin-top: 12px; border-top: 1px solid rgba(21, 43, 39, 0.12); }
-.hotel-row { display: grid; grid-template-columns: 46px minmax(0, 1fr) 72px minmax(130px, auto); gap: 18px; align-items: center; padding: 21px 4px; border-bottom: 1px solid rgba(21, 43, 39, 0.1); }
+.hotel-row { display: grid; grid-template-columns: 46px minmax(0, 1fr) 72px minmax(130px, auto); gap: 18px; align-items: center; padding: 21px 10px 21px 4px; border-bottom: 1px solid rgba(21, 43, 39, 0.1); transition: background 140ms ease; }
+.hotel-row:hover { background: rgba(226, 238, 229, 0.42); }
 .rank-number { color: #ec5f3b; font-family: Georgia, serif; font-size: 1.2rem; font-style: italic; }
 .hotel-main { min-width: 0; }
 .hotel-main h3 { margin: 0 0 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1rem; }
-.hotel-main p, .source-url { margin: 0; color: #77827d; font-size: 0.76rem; }
+.hotel-main h3 a { color: inherit; text-decoration-color: transparent; text-underline-offset: 3px; transition: color 140ms ease, text-decoration-color 140ms ease; }
+.hotel-main h3 a::after { content: " ↗"; color: #9aa39f; font-size: 0.72em; font-weight: 600; }
+.hotel-main h3 a:hover { color: #d94f2e; text-decoration-color: currentColor; }
 .hotel-metadata { display: block; margin-top: 5px; color: #49665c; font-size: 0.7rem; text-transform: capitalize; }
-.source-url { display: block; margin-top: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.66rem; }
+.review-summary { display: block; margin-top: 5px; color: #77827d; font-size: 0.7rem; }
+.review-summary strong { color: #2a6852; }
 .hotel-score, .hotel-price { display: flex; flex-direction: column; text-align: right; }
 .hotel-score strong { color: #2a8b66; font-family: Georgia, serif; font-size: 1.35rem; }
 .hotel-score span, .hotel-price span { color: #87908c; font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.06em; }
@@ -216,6 +220,9 @@ button { color: inherit; }
 
 .filters-panel { padding: 28px; }
 .filters-panel h2 { margin: 0; font-family: Georgia, serif; font-size: 1.8rem; font-weight: 500; letter-spacing: -0.035em; }
+.filters-heading-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.filters-toggle { display: none; align-items: center; gap: 7px; padding: 8px 10px; border: 1px solid rgba(21, 43, 39, 0.16); border-radius: 9px; background: #fbf9f3; font-size: 0.72rem; font-weight: 800; cursor: pointer; }
+.filters-toggle span { display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: #ec5f3b; color: white; font-size: 0.64rem; }
 .filter-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 10px; margin-top: 22px; }
 .filter-grid .field input, .filter-grid .field select { min-height: 44px; background: #fffdf8; }
 .filter-wide { grid-column: 1 / -1; }
@@ -233,6 +240,8 @@ button { color: inherit; }
 
 .priorities-panel { padding: 28px; background: #152b27; color: #f8f4eb; border-color: #152b27; }
 .priorities-panel .section-kicker { color: #f59476; }
+.priorities-heading-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.ranking-toggle { display: none; padding: 8px 10px; border: 1px solid rgba(248, 244, 235, 0.25); border-radius: 9px; background: transparent; color: #f8f4eb; font-size: 0.72rem; font-weight: 800; cursor: pointer; }
 .aside-copy { margin: 12px 0 26px; color: #aebbb6; font-size: 0.86rem; line-height: 1.55; }
 .weight-list { display: grid; gap: 24px; }
 .weight-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
@@ -241,6 +250,8 @@ button { color: inherit; }
 .weight-heading small { margin-top: 3px; color: #8ea09a; font-size: 0.67rem; }
 .weight-heading output { color: #f59476; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.78rem; }
 .weight-control input { width: 100%; height: 3px; margin: 15px 0 0; accent-color: #ec5f3b; cursor: pointer; }
+.weight-control.disabled { opacity: 0.48; }
+.weight-control.disabled input { cursor: not-allowed; }
 .text-button { margin-top: 28px; padding: 0; border: 0; background: transparent; color: #f8f4eb; font-size: 0.75rem; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
 
 .tip-card, .endpoint-card { padding: 24px; border-radius: 18px; background: #e5d8bb; }
@@ -258,8 +269,13 @@ footer { display: flex; justify-content: space-between; gap: 24px; padding: 28px
   .hotel-search-form { grid-template-columns: 1fr 1fr 1fr; }
   .destination-field { grid-column: 1 / -1; }
   .workspace { grid-template-columns: 1fr; }
-  .side-column { grid-template-columns: 1fr 1fr; }
-  .priorities-panel { grid-column: 1 / -1; }
+  .main-column, .side-column { display: contents; }
+  .import-panel { grid-row: 1; }
+  .filters-panel { grid-row: 2; }
+  .priorities-panel { grid-row: 3; }
+  .results-panel { grid-row: 4; }
+  .tip-card { grid-row: 5; }
+  .endpoint-card { grid-row: 6; }
 }
 
 @media (max-width: 620px) {
@@ -272,12 +288,18 @@ footer { display: flex; justify-content: space-between; gap: 24px; padding: 28px
   .privacy-note { margin-top: 12px; }
   .capture-summary { grid-template-columns: 1fr; }
   .hotel-row { grid-template-columns: 36px minmax(0, 1fr) 66px; gap: 10px; }
+  .hotel-main h3 { overflow: visible; white-space: normal; line-height: 1.25; }
   .hotel-price { grid-column: 2 / -1; text-align: left; }
   .results-toolbar { align-items: flex-start; flex-direction: column; }
   .pagination { align-items: stretch; flex-wrap: wrap; }
   .pagination-pages { order: -1; width: 100%; }
   .pagination > button { flex: 1; }
-  .side-column { grid-template-columns: 1fr; }
+  .filters-toggle { display: inline-flex; }
+  .filters-body { display: none; }
+  .filters-body.expanded { display: block; }
+  .ranking-toggle { display: inline-flex; }
+  .ranking-body { display: none; }
+  .ranking-body.expanded { display: block; }
   footer { flex-direction: column; }
 }
 
