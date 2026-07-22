@@ -9,6 +9,7 @@ export type HopperSearchQuery = {
   checkOut: string
   adults: number
   rooms: number
+  maxPages?: number
   children?: number[]
   pets?: number
 }

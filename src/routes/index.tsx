@@ -311,6 +311,7 @@ function Home() {
                   checkOut: String(form.get('checkOut')),
                   adults: Number(form.get('adults')),
                   rooms: Number(form.get('rooms')),
+                  maxPages: Number(form.get('maxPages')),
                 }
                 setHotels([])
                 setCurrentPage(1)
@@ -326,12 +327,12 @@ function Home() {
                         return [...merged.values()]
                       })
                       setConnectorMessage(
-                        `Loading Hopper page ${responseCount}… Results are ready to explore below.`,
+                        `Loading Hopper page ${responseCount} of up to ${query.maxPages}… Results are ready to explore below.`,
                       )
                     },
                   )
                   setConnectorMessage(
-                    `Complete: ${result.hotelCount} hotels from ${result.responseCount} Hopper pages${result.truncated ? ' (safety limit reached)' : ''}.`,
+                    `Complete: ${result.hotelCount} hotels from ${result.responseCount} Hopper pages${result.truncated ? ' (your page limit was reached)' : ''}.`,
                   )
                 } catch (error) {
                   setConnectorMessage(
@@ -380,6 +381,17 @@ function Home() {
                 <span>Rooms</span>
                 <input name="rooms" type="number" min="1" max="8" defaultValue="1" />
               </label>
+              <label className="field compact-field">
+                <span>Hopper pages</span>
+                <input
+                  name="maxPages"
+                  type="number"
+                  min="1"
+                  max="250"
+                  defaultValue="75"
+                  title="Each page makes one Hopper inventory request"
+                />
+              </label>
               <div className="search-actions">
                 <button className="primary-button" type="submit" disabled={isSearching}>
                   {isSearching ? 'Loading Hopper pages…' : 'Search Hopper'} <span aria-hidden="true">→</span>
@@ -397,6 +409,7 @@ function Home() {
                       checkOut: randomSearch.checkOut,
                       adults: String(randomSearch.adults),
                       rooms: String(randomSearch.rooms),
+                      maxPages: '75',
                     }
                     for (const [name, value] of Object.entries(values)) {
                       const input = form.elements.namedItem(name)

@@ -10,6 +10,7 @@ const querySchema = z.object({
   checkOut: z.string().min(1),
   adults: z.number().int().min(1).max(12),
   rooms: z.number().int().min(1).max(8),
+  maxPages: z.number().int().min(1).max(250).optional(),
   children: z.array(z.number()).optional(),
   pets: z.number().int().nonnegative().optional(),
 })

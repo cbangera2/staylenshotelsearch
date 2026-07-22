@@ -15,6 +15,8 @@ Open [http://localhost:3000](http://localhost:3000).
 
 No extension is required. Start a search in Staylens and it launches a dedicated local Chrome profile in headless mode, loads the Hopper result page, and captures the first valid lodging request without showing or focusing a browser window. Staylens then follows Hopper's `nextPageToken` chain from inside that authenticated page until Hopper has no more pages. Results stream into the interface page by page, so the first hotels are usable while the complete crawl continues. The browser closes automatically after completion or failure. It does not depend on scrolling or on how many hotels Hopper's UI renders.
 
+The **Hopper pages** field controls the request budget for a search. One page corresponds to one Hopper inventory request, including the initial request. It defaults to 75 and accepts 1–250; Staylens reports when that chosen limit is reached before Hopper runs out of pages.
+
 The dedicated profile is stored under gitignored `data/chrome-profile/`. Staylens normalizes prices, Tripadvisor signals, stars, amenities, meal plans, and cancellation flags for local filtering and ranking. It does not persist captured request headers, page-view identifiers, advertising identifiers, or opaque booking tokens.
 
 The result interface paginates the complete ranked set at 25, 50, or 100 hotels per page. Hard filters include price, Tripadvisor score and review count, stars, property type, cancellation/payment conditions, breakfast, and grouped Hopper amenities such as air conditioning, Wi-Fi, parking, pools, fitness, pets, spa, kitchen, laundry, restaurants, and accessibility.

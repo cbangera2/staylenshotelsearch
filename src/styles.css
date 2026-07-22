@@ -121,7 +121,7 @@ button { color: inherit; }
 
 .hotel-search-form {
   display: grid;
-  grid-template-columns: minmax(190px, 1.5fr) repeat(2, minmax(145px, 0.8fr)) repeat(2, 92px);
+  grid-template-columns: minmax(180px, 1.4fr) repeat(2, minmax(135px, 0.8fr)) repeat(3, 88px);
   gap: 12px;
   margin-top: 30px;
 }

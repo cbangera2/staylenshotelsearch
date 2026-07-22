@@ -153,6 +153,7 @@ export async function searchHopperInBrowser(
   const context = await getBrowserContext()
   const page = await context.newPage()
   const hotels = new Map<string, HotelOffer>()
+  const maxPages = query.maxPages ?? 75
   let resolveInitialExchange:
     | ((exchange: {
         endpoint: string
@@ -234,7 +235,7 @@ export async function searchHopperInBrowser(
     while (
       nextPageToken &&
       !seenTokens.has(nextPageToken) &&
-      followUpCount < 250
+      responseCount < maxPages
     ) {
       seenTokens.add(nextPageToken)
       const payload = await page.evaluate(
@@ -274,7 +275,7 @@ export async function searchHopperInBrowser(
     return {
       hotels: [...hotels.values()],
       responseCount,
-      truncated: followUpCount === 250,
+      truncated: Boolean(nextPageToken && responseCount >= maxPages),
     }
   } finally {
     await page.close().catch(() => {})
