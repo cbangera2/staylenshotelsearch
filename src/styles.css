@@ -168,6 +168,7 @@ button { color: inherit; }
   cursor: pointer;
 }
 .primary-button:hover { background: #d94f2e; }
+.primary-button:disabled { cursor: wait; opacity: 0.72; }
 .primary-button:focus-visible { outline: 3px solid rgba(236, 95, 59, 0.28); outline-offset: 3px; }
 .primary-button span { font-size: 1.2rem; }
 .connector-message { margin: 15px 0 0; padding: 12px 14px; border-radius: 10px; background: #fff0dc; color: #7f452f; font-size: 0.8rem; line-height: 1.45; }
