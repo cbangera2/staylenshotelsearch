@@ -143,7 +143,7 @@ function Home() {
   const [weights, setWeights] = useState<RankingWeights>({
     quality: 40,
     popularity: 15,
-    price: 25,
+    price: 85,
     location: 20,
   })
   const [connectorMessage, setConnectorMessage] = useState<string>()
@@ -857,7 +857,7 @@ function Home() {
               <button
                 className="text-button"
                 type="button"
-                onClick={() => setWeights({ quality: 40, popularity: 15, price: 25, location: 20 })}
+                onClick={() => setWeights({ quality: 40, popularity: 15, price: 85, location: 20 })}
               >
                 Reset balanced recipe
               </button>
