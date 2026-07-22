@@ -1,6 +1,9 @@
 # Staylens
 
 A local-first hotel search companion that calls Hopper through a browser-connected adapter and re-ranks hotels using review confidence, total price, and itinerary fit.
+<img width="1512" height="762" alt="image" src="https://github.com/user-attachments/assets/0f46de79-efa3-4113-b98c-19aa70668216" />
+<img width="1512" height="861" alt="image" src="https://github.com/user-attachments/assets/dac704e1-e710-4e39-8a78-6cff9bd045f4" />
+<img width="1511" height="860" alt="image" src="https://github.com/user-attachments/assets/91366641-3648-4a00-be10-59a0d6443571" />
 
 ## Run locally
 
