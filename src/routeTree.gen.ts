@@ -10,43 +10,43 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as ApiHopperCaptureRouteImport } from './routes/api/hopper-capture'
+import { Route as ApiHopperSearchRouteImport } from './routes/api/hopper-search'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiHopperCaptureRoute = ApiHopperCaptureRouteImport.update({
-  id: '/api/hopper-capture',
-  path: '/api/hopper-capture',
+const ApiHopperSearchRoute = ApiHopperSearchRouteImport.update({
+  id: '/api/hopper-search',
+  path: '/api/hopper-search',
   getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/api/hopper-capture': typeof ApiHopperCaptureRoute
+  '/api/hopper-search': typeof ApiHopperSearchRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/api/hopper-capture': typeof ApiHopperCaptureRoute
+  '/api/hopper-search': typeof ApiHopperSearchRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/api/hopper-capture': typeof ApiHopperCaptureRoute
+  '/api/hopper-search': typeof ApiHopperSearchRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/api/hopper-capture'
+  fullPaths: '/' | '/api/hopper-search'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/api/hopper-capture'
-  id: '__root__' | '/' | '/api/hopper-capture'
+  to: '/' | '/api/hopper-search'
+  id: '__root__' | '/' | '/api/hopper-search'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  ApiHopperCaptureRoute: typeof ApiHopperCaptureRoute
+  ApiHopperSearchRoute: typeof ApiHopperSearchRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -58,11 +58,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/hopper-capture': {
-      id: '/api/hopper-capture'
-      path: '/api/hopper-capture'
-      fullPath: '/api/hopper-capture'
-      preLoaderRoute: typeof ApiHopperCaptureRouteImport
+    '/api/hopper-search': {
+      id: '/api/hopper-search'
+      path: '/api/hopper-search'
+      fullPath: '/api/hopper-search'
+      preLoaderRoute: typeof ApiHopperSearchRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -70,7 +70,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  ApiHopperCaptureRoute: ApiHopperCaptureRoute,
+  ApiHopperSearchRoute: ApiHopperSearchRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -60,7 +60,7 @@ describe('Hopper request mapping', () => {
 })
 
 describe('Hopper response mapping', () => {
-  it('normalizes prices, coordinates, and Tripadvisor data', () => {
+  it('normalizes the current commerce response', () => {
     const page = parseHopperSearchResponse(
       {
         lodgings: [
@@ -68,12 +68,16 @@ describe('Hopper response mapping', () => {
             lodging: {
               id: 'hotel-id',
               name: 'Hôtel Roma',
-              location: { coordinates: { lat: 41.9, lon: 12.49 } },
-              tripAdvisorReviews: { reviewsCount: 1_512, overallScore: 0.92 },
+              lodgingCoordinates: { lat: 41.9, lon: 12.49 },
             },
-            price: {
-              totalPrice: { fiat: { currencyCode: 'USD', value: 344.1 } },
-              nightlyPrice: { fiat: { currencyCode: 'USD', value: 155.74 } },
+            pricing: {
+              currencyCode: 'USD',
+              totalPrice: 344.1,
+              nightlyPrice: 155.74,
+            },
+            tripAdvisorReviews: {
+              reviewsCount: 1_512,
+              overallScore: { value: 0.92 },
             },
           },
         ],
@@ -94,5 +98,33 @@ describe('Hopper response mapping', () => {
     })
     expect(page.hotels[0].sourceUrl).toContain('/hotel_roma/hotel-id?')
     expect(page.nextPageToken).toBe('next-page')
+  })
+
+  it('continues to accept the older availability response shape', () => {
+    const page = parseHopperSearchResponse(
+      {
+        lodgings: [
+          {
+            lodging: {
+              id: 'legacy-id',
+              name: 'Legacy Hotel',
+              location: { coordinates: { lat: 41.8, lon: 12.4 } },
+              tripAdvisorReviews: { reviewsCount: 25, overallScore: 4.5 },
+            },
+            price: {
+              totalPrice: { fiat: { currencyCode: 'EUR', value: 200 } },
+              nightlyPrice: { fiat: { currencyCode: 'EUR', value: 100 } },
+            },
+          },
+        ],
+      },
+      query,
+    )
+
+    expect(page.hotels[0]).toMatchObject({
+      totalPrice: { amount: 200, currency: 'EUR' },
+      nightlyPrice: { amount: 100, currency: 'EUR' },
+      tripadvisor: { rating: 4.5, reviewCount: 25 },
+    })
   })
 })

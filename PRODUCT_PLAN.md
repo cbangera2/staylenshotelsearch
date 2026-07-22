@@ -34,7 +34,7 @@ Start with one real transit-rich-city search, such as the supplied Rome query. A
 The personal MVP will:
 
 - Search a city, dates, guests, and rooms.
-- Search Hopper automatically through a local browser-connected adapter whose request contract was discovered from a one-time HAR capture.
+- Search Hopper automatically through a locally controlled Chrome adapter whose request contract was discovered from a one-time HAR capture.
 - Rank with the Tripadvisor rating and review count embedded in Hopper's lodging response; use the official API only if Hopper stops returning the needed fields.
 - Accept up to five places the traveler expects to visit.
 - Filter by price, quality, amenities, cancellation policy, property type, and travel time.
@@ -189,8 +189,8 @@ The captured web flow uses `POST /commerce-api/v1/stays/lodgings`. The initial b
 
 Implement access in this order:
 
-1. **Browser bridge:** open or reuse the Hopper result page, observe the lodging response in the user's ordinary browser session, and pass normalized results to the local app.
-2. **Same-origin request:** if the bridge can safely issue the captured request from Hopper's page context using current session state, let the app initiate searches without waiting for Hopper's own UI.
+1. **Local Chrome adapter:** launch a dedicated persistent Chrome profile, load the Hopper result page, observe lodging responses, and pass normalized results to the local app.
+2. **Same-origin request:** if the controlled page can safely issue the captured request using current session state, let the app initiate searches without waiting for Hopper's own UI.
 3. **Documented fallback:** if the browser bridge becomes too brittle, add a documented inventory source such as the [KAYAK Hotels API](https://affiliates.kayak.com/apis/hotels) or [Booking.com Demand API](https://developers.booking.com/demand/docs/open-api/3.2/demand-api).
 
 Build a supplier adapter interface from day one so the product is not tied to one response schema:
@@ -255,7 +255,7 @@ Understand the search request shape, pagination, property identity, price breakd
 
 **Automate Hopper fetching** if an ordinary captured request can be replayed locally without defeating controls and is stable enough to save time.
 
-**Use a browser bridge** if requests depend on short-lived session state. The user should still search from Staylens; the bridge is an implementation detail.
+**Use the local Chrome adapter** while requests depend on short-lived browser session state. The user still searches from Staylens; the browser window is an implementation detail.
 
 **Switch sources** if browser-connected fetching becomes more work than the improved ranking saves. The ranking engine accepts normalized offers so Hopper is never the only possible input.
 
@@ -301,7 +301,7 @@ Manually verify the first 25–50 matches, then grow the labeled set naturally a
 ```text
 Local web app
   -> search form
-  -> browser bridge -> Hopper lodging response
+  -> locally controlled Chrome -> Hopper lodging response
   -> normalized offers
   -> SQLite property + Tripadvisor cache
   -> candidate geospatial filter
@@ -360,7 +360,7 @@ Because the app is local, accounts and anonymous sessions are unnecessary. Keep 
 ## Search pipeline and latency budget
 
 1. Validate query and resolve destination/places.
-2. Ask the browser bridge to load or issue the Hopper search.
+2. Ask the Chrome adapter to load or issue the Hopper search.
 3. Normalize and deduplicate available offers; choose a representative offer per property while retaining alternatives.
 4. Join to canonical properties and Tripadvisor snapshots.
 5. Apply hard filters and a cheap geospatial candidate pass.
@@ -408,7 +408,7 @@ The search response should include component scores, explanation text, data fres
 
 ### Phase 2 — local web interface (3–7 days)
 
-- Add a local browser bridge for automatic Hopper searches.
+- Add a local Chrome-controlled adapter for automatic Hopper searches.
 - Build filters, ranked cards, score explanations, and compare view.
 - Add itinerary place input and a map.
 - Integrate walking/transit route matrices with caching and a quota cap.
@@ -480,7 +480,7 @@ This does not need growth or conversion metrics. It succeeds if:
 
 The current recommendation is shown first for each question.
 
-1. **Browser bridge:** should it be a small Chrome extension or a browser process controlled by the local app? Prefer the extension because it can reuse the user's ordinary Hopper session.
+1. **Browser transport:** use a dedicated Chrome process controlled by the local app; no extension or HAR upload is required.
 2. **Interface:** keep the local webpage as the primary search and ranking surface.
 3. **Tripadvisor input:** start with the rating and review count Hopper already returns; add direct Tripadvisor access only if needed later.
 4. **Location model:** prioritize transit and walking, or include driving from day one? Urban transit/walking is the sharper differentiator.
@@ -489,7 +489,7 @@ The current recommendation is shown first for each question.
 
 ## Immediate next actions
 
-1. Build the local browser bridge around the discovered lodging endpoint.
+1. Build the local Chrome adapter around the discovered lodging endpoint.
 2. Pass Hopper lodging responses to the normalized `PropertyOffer` parser.
 3. Paginate until `nextPageToken` is absent or a sensible personal-use cap is reached.
 4. Rank using Hopper's embedded Tripadvisor rating/review count and total prices.

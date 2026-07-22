@@ -52,7 +52,10 @@ const priceSchema = z
 const tripadvisorSchema = z
   .object({
     reviewsCount: z.number().int().nonnegative(),
-    overallScore: z.number().nonnegative(),
+    overallScore: z.union([
+      z.number().nonnegative(),
+      z.object({ value: z.number().nonnegative() }),
+    ]),
   })
   .passthrough()
 
@@ -71,7 +74,13 @@ const lodgingSchema = z
       })
       .passthrough()
       .optional(),
-    tripAdvisorReviews: tripadvisorSchema.optional(),
+    lodgingCoordinates: z
+      .object({
+        lat: z.number(),
+        lon: z.number(),
+      })
+      .optional(),
+    tripAdvisorReviews: tripadvisorSchema.nullish(),
   })
   .passthrough()
 
@@ -79,6 +88,15 @@ const availabilityItemSchema = z
   .object({
     lodging: lodgingSchema,
     price: priceSchema.optional(),
+    pricing: z
+      .object({
+        currencyCode: z.string(),
+        totalPrice: z.number().optional(),
+        nightlyPrice: z.number().optional(),
+      })
+      .passthrough()
+      .optional(),
+    tripAdvisorReviews: tripadvisorSchema.nullish(),
   })
   .passthrough()
 
@@ -170,39 +188,53 @@ export function parseHopperSearchResponse(
   const response = responseSchema.parse(input)
 
   return {
-    hotels: response.lodgings.map(({ lodging, price }) => {
-      const total = price?.totalPrice?.fiat
-      const nightly = price?.nightlyPrice?.fiat
-      const reviews = lodging.tripAdvisorReviews
-      const coordinates = lodging.location?.coordinates
-      const slug = slugifyHotelName(lodging.name)
-      const detailParams = new URLSearchParams({
-        fromDate: query.checkIn,
-        untilDate: query.checkOut,
-        adultsCount: String(query.adults),
-        shop_step: 'LODGING_DETAILS',
-      })
+    hotels: response.lodgings.map(
+      ({ lodging, price, pricing, tripAdvisorReviews }) => {
+        const total = price?.totalPrice?.fiat
+        const nightly = price?.nightlyPrice?.fiat
+        const reviews = tripAdvisorReviews ?? lodging.tripAdvisorReviews
+        const coordinates =
+          lodging.lodgingCoordinates ?? lodging.location?.coordinates
+        const reviewScore =
+          typeof reviews?.overallScore === 'number'
+            ? reviews.overallScore
+            : reviews?.overallScore.value
+        const slug = slugifyHotelName(lodging.name)
+        const detailParams = new URLSearchParams({
+          fromDate: query.checkIn,
+          untilDate: query.checkOut,
+          adultsCount: String(query.adults),
+          shop_step: 'LODGING_DETAILS',
+        })
 
-      return {
-        id: lodging.id,
-        name: lodging.name,
-        totalPrice: total
-          ? { amount: total.value, currency: total.currencyCode }
-          : undefined,
-        nightlyPrice: nightly
-          ? { amount: nightly.value, currency: nightly.currencyCode }
-          : undefined,
-        latitude: coordinates?.lat,
-        longitude: coordinates?.lon,
-        tripadvisor: reviews
-          ? {
-              rating: normalizeTripadvisorRating(reviews.overallScore),
-              reviewCount: reviews.reviewsCount,
-            }
-          : undefined,
-        sourceUrl: `https://hopper.com/hotels/shop/${slug}/${lodging.id}?${detailParams.toString()}`,
-      }
-    }),
+        return {
+          id: lodging.id,
+          name: lodging.name,
+          totalPrice:
+            pricing?.totalPrice !== undefined
+              ? { amount: pricing.totalPrice, currency: pricing.currencyCode }
+              : total
+                ? { amount: total.value, currency: total.currencyCode }
+                : undefined,
+          nightlyPrice:
+            pricing?.nightlyPrice !== undefined
+              ? { amount: pricing.nightlyPrice, currency: pricing.currencyCode }
+              : nightly
+                ? { amount: nightly.value, currency: nightly.currencyCode }
+                : undefined,
+          latitude: coordinates?.lat,
+          longitude: coordinates?.lon,
+          tripadvisor:
+            reviews && reviewScore !== undefined
+              ? {
+                  rating: normalizeTripadvisorRating(reviewScore),
+                  reviewCount: reviews.reviewsCount,
+                }
+              : undefined,
+          sourceUrl: `https://hopper.com/hotels/shop/${slug}/${lodging.id}?${detailParams.toString()}`,
+        }
+      },
+    ),
     nextPageToken: response.nextPageToken ?? undefined,
     totalPropertyCount: response.totalPropertyCount,
   }

@@ -3,10 +3,7 @@ import { useMemo, useState } from 'react'
 
 import type { HotelOffer, RankingWeights } from '../domain/hotel'
 import { rankHotels } from '../domain/ranking'
-import {
-  buildHopperSearchUrl,
-  type HopperSearchQuery,
-} from '../integrations/hopper'
+import type { HopperSearchQuery } from '../integrations/hopper'
 
 export const Route = createFileRoute('/')({ component: Home })
 
@@ -28,22 +25,6 @@ function formatMoney(amount?: number, currency = 'USD') {
     currency,
     maximumFractionDigits: 0,
   }).format(amount)
-}
-
-async function waitForHopperCapture(after: number) {
-  for (let attempt = 0; attempt < 75; attempt += 1) {
-    const response = await fetch(`/api/hopper-capture?after=${after}`)
-    const data = (await response.json()) as {
-      capture?: { page?: { hotels?: HotelOffer[] } } | null
-    }
-    const hotels = data.capture?.page?.hotels
-    if (hotels?.length) return hotels
-    await new Promise((resolve) => window.setTimeout(resolve, 800))
-  }
-
-  throw new Error(
-    'No Hopper result arrived. Make sure the Staylens Hopper Bridge extension is loaded, then try again.',
-  )
 }
 
 function Home() {
@@ -108,25 +89,26 @@ function Home() {
                   adults: Number(form.get('adults')),
                   rooms: Number(form.get('rooms')),
                 }
-                const searchStartedAt = Date.now()
-                const hopperWindow = window.open(
-                  buildHopperSearchUrl(query),
-                  '_blank',
-                  'noopener,noreferrer',
-                )
-                if (!hopperWindow) {
-                  setConnectorMessage('Your browser blocked the Hopper tab. Allow popups and try again.')
-                  return
-                }
-
                 setHotels([])
                 setIsSearching(true)
-                setConnectorMessage('Hopper is searching in the new tab. Waiting for its first result page…')
+                setConnectorMessage('Opening a local Chrome window and waiting for Hopper results…')
                 try {
-                  const nextHotels = await waitForHopperCapture(searchStartedAt)
-                  setHotels(nextHotels)
+                  const response = await fetch('/api/hopper-search', {
+                    method: 'POST',
+                    headers: { 'content-type': 'application/json' },
+                    body: JSON.stringify(query),
+                  })
+                  const result = (await response.json()) as {
+                    hotels?: HotelOffer[]
+                    responseCount?: number
+                    error?: string
+                  }
+                  if (!response.ok || !result.hotels) {
+                    throw new Error(result.error ?? 'Hopper search failed.')
+                  }
+                  setHotels(result.hotels)
                   setConnectorMessage(
-                    `Received ${nextHotels.length} hotels. More results are combined as Hopper loads additional pages.`,
+                    `Received ${result.hotels.length} hotels from ${result.responseCount ?? 1} Hopper result page${result.responseCount === 1 ? '' : 's'}.`,
                   )
                 } catch (error) {
                   setConnectorMessage(
@@ -179,7 +161,7 @@ function Home() {
               <div className="empty-state">
                 <div className="empty-orbit" aria-hidden="true"><span>1</span><span>2</span><span>3</span></div>
                 <h3>Live results will land here.</h3>
-                <p>Staylens opens Hopper, observes its lodging response through the local browser bridge, and ranks the normalized results here.</p>
+                <p>Staylens opens a dedicated local Chrome window, observes Hopper’s lodging response, and ranks the normalized results here.</p>
                 <ol>
                   <li><span>1</span> Fetch Hopper inventory</li>
                   <li><span>2</span> Use Tripadvisor signals</li>
@@ -257,13 +239,13 @@ function Home() {
 
           <section className="tip-card">
             <span className="tip-label">How it works</span>
-            <p>Search once here. Hopper loads in your normal browser session and the local bridge returns only normalized hotel data.</p>
+            <p>Search once here. Staylens controls a dedicated local Chrome profile and returns only normalized hotel data.</p>
           </section>
 
           <section className="endpoint-card">
             <span className="tip-label">Connector status</span>
-            <strong>Browser bridge ready to install</strong>
-            <code>extension/ · no HAR upload</code>
+            <strong>No extension required</strong>
+            <code>local Chrome · no HAR upload</code>
           </section>
         </aside>
       </section>

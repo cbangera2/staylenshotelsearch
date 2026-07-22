@@ -13,14 +13,9 @@ Open [http://localhost:3000](http://localhost:3000).
 
 ## Connect Hopper
 
-Staylens uses a local Chrome companion so Hopper can run inside an ordinary browser session:
+No extension is required. Start a search in Staylens and it launches a dedicated local Chrome profile, loads the Hopper result page, observes Hopper's lodging response, and returns a safe normalized result set to localhost.
 
-1. Open `chrome://extensions`.
-2. Enable **Developer mode**.
-3. Choose **Load unpacked** and select this repository's `extension/` directory.
-4. Return to Staylens and start the Rome search.
-
-Staylens opens Hopper in a new tab. The companion observes Hopper's own lodging response and sends a safe normalized result set back to localhost. It does not persist cookies, headers, page-view identifiers, advertising identifiers, or opaque booking tokens.
+The dedicated profile is stored under gitignored `data/chrome-profile/`. Staylens does not persist captured request headers, page-view identifiers, advertising identifiers, or opaque booking tokens.
 
 ## Verify
 
@@ -33,6 +28,6 @@ pnpm build
 
 HAR files are one-time development artifacts used to understand Hopper's private request contract; they are not uploaded through the product. HAR files may include cookies and temporary session credentials. Raw captures, `data/`, and `research/har/` are ignored by Git and must never be committed.
 
-The initial capture established the `/commerce-api/v1/stays/lodgings` request and response schema. Direct server replay requires browser session state, so the remaining connector work belongs in a browser bridge rather than the UI or database.
+The initial capture established the `/commerce-api/v1/stays/lodgings` request and response schema. Direct HTTP replay requires browser session state, so Staylens performs the query through a locally controlled Chrome window rather than an extension or raw server request.
 
 See [PRODUCT_PLAN.md](./PRODUCT_PLAN.md) for the product and delivery plan.
