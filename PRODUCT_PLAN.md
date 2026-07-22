@@ -189,7 +189,7 @@ The captured web flow uses `POST /commerce-api/v1/stays/lodgings`. The initial b
 
 Implement access in this order:
 
-1. **Local Chrome adapter:** launch a dedicated persistent Chrome profile and load the Hopper result page to establish valid browser session state.
+1. **Local Chrome adapter:** launch a dedicated persistent Chrome profile headlessly and load the Hopper result page to establish valid browser session state; close the browser after every completed or failed search.
 2. **Same-origin pagination:** capture the first lodging request, then follow `nextPageToken` directly from inside the controlled Hopper page. Do not depend on scrolling or rendered result counts.
 3. **Documented fallback:** if the browser bridge becomes too brittle, add a documented inventory source such as the [KAYAK Hotels API](https://affiliates.kayak.com/apis/hotels) or [Booking.com Demand API](https://developers.booking.com/demand/docs/open-api/3.2/demand-api).
 

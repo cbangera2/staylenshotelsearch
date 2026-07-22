@@ -38,19 +38,23 @@ function findChromeExecutable() {
 }
 
 async function getBrowserContext() {
-  if (!browserState.contextPromise) {
-    const profilePath = path.resolve('data/chrome-profile')
-    await mkdir(profilePath, { recursive: true })
-    browserState.contextPromise = chromium.launchPersistentContext(profilePath, {
-      executablePath: findChromeExecutable(),
-      headless: false,
-      viewport: { width: 1320, height: 900 },
-      args: ['--no-first-run', '--no-default-browser-check'],
-    })
-    browserState.contextPromise.catch(() => {
-      browserState.contextPromise = undefined
-    })
+  if (browserState.contextPromise) {
+    const previousContext = browserState.contextPromise
+    browserState.contextPromise = undefined
+    await previousContext.then((context) => context.close()).catch(() => {})
   }
+
+  const profilePath = path.resolve('data/chrome-profile')
+  await mkdir(profilePath, { recursive: true })
+  browserState.contextPromise = chromium.launchPersistentContext(profilePath, {
+    executablePath: findChromeExecutable(),
+    headless: true,
+    viewport: { width: 1320, height: 900 },
+    args: ['--no-first-run', '--no-default-browser-check'],
+  })
+  browserState.contextPromise.catch(() => {
+    browserState.contextPromise = undefined
+  })
 
   return browserState.contextPromise
 }
@@ -192,5 +196,7 @@ export async function searchHopperInBrowser(
     }
   } finally {
     await page.close().catch(() => {})
+    await context.close().catch(() => {})
+    browserState.contextPromise = undefined
   }
 }
