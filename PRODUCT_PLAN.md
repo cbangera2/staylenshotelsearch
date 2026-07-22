@@ -34,8 +34,8 @@ Start with one real transit-rich-city search, such as the supplied Rome query. A
 The personal MVP will:
 
 - Search a city, dates, guests, and rooms.
-- Import or fetch Hopper search results discovered from a HAR capture.
-- Enrich matched properties with Tripadvisor rating and review count, initially through a small local cache or manual import; use the official API if its convenience is worth the cost.
+- Search Hopper automatically through a local browser-connected adapter whose request contract was discovered from a one-time HAR capture.
+- Rank with the Tripadvisor rating and review count embedded in Hopper's lodging response; use the official API only if Hopper stops returning the needed fields.
 - Accept up to five places the traveler expects to visit.
 - Filter by price, quality, amenities, cancellation policy, property type, and travel time.
 - Rank results using an explainable score.
@@ -183,12 +183,15 @@ These weights are a hypothesis. Keep component scores and the model version with
 
 ### Hotel availability and price
 
-Use Hopper as the first source because it already has the search experience and inventory we want to re-rank. Implement access in increasing order of convenience:
+Use Hopper as the first source because it already has the search experience and inventory we want to re-rank. The product workflow must not ask the user to upload a HAR.
 
-1. **HAR file import:** the simplest and most robust first version. Perform a search in Hopper, save a HAR, and drag the sanitized file into the local app. The app extracts property/offer responses and re-ranks them.
-2. **Replay a captured request locally:** if the request uses ordinary short-lived headers/cookies, copy the relevant request as cURL and let a local adapter refresh it. Store secrets only in a gitignored local file or the OS keychain.
-3. **Automated local search:** only if the flow remains simple and stable, use the browser session to initiate a search and capture responses. If Hopper adds signing, CAPTCHA, or bot protection, fall back to HAR import rather than trying to bypass it.
-4. **Documented fallback:** if Hopper becomes too brittle, add a documented inventory source such as the [KAYAK Hotels API](https://affiliates.kayak.com/apis/hotels) or [Booking.com Demand API](https://developers.booking.com/demand/docs/open-api/3.2/demand-api). This is an escape hatch, not an MVP prerequisite.
+The captured web flow uses `POST /commerce-api/v1/stays/lodgings`. The initial body contains a Google Place ID, dates, rooms, guests, advertising ID, and page-view ID. Responses contain paginated lodging inventory, prices, coordinates, media, amenities, and Tripadvisor rating/review data. Direct server replay currently returns `401`, indicating that Hopper's live browser session is part of the request contract.
+
+Implement access in this order:
+
+1. **Browser bridge:** open or reuse the Hopper result page, observe the lodging response in the user's ordinary browser session, and pass normalized results to the local app.
+2. **Same-origin request:** if the bridge can safely issue the captured request from Hopper's page context using current session state, let the app initiate searches without waiting for Hopper's own UI.
+3. **Documented fallback:** if the browser bridge becomes too brittle, add a documented inventory source such as the [KAYAK Hotels API](https://affiliates.kayak.com/apis/hotels) or [Booking.com Demand API](https://developers.booking.com/demand/docs/open-api/3.2/demand-api).
 
 Build a supplier adapter interface from day one so the product is not tied to one response schema:
 
@@ -218,9 +221,9 @@ Google Maps Platform is the easiest high-quality option for itinerary pins and r
 
 Potential lower-cost or region-specific alternatives include Mapbox, HERE, OpenRouteService for non-transit modes, and local/open GTFS feeds for transit. A GTFS-based router offers more control but creates a major data-ingestion and operations project; it should not be the default MVP choice.
 
-## Hopper HAR workflow
+## Hopper HAR research workflow
 
-Capturing a HAR is the recommended way to bootstrap the personal tool. The goal is not to clone all of Hopper; it is to identify the minimum responses needed to reconstruct a result list locally.
+Capturing a HAR is a one-time development technique, not a product feature. The goal is to identify the minimum requests and responses needed to reconstruct a result list locally.
 
 ### Goal
 
@@ -230,7 +233,7 @@ Understand the search request shape, pagination, property identity, price breakd
 
 1. Use browser developer tools to record one ordinary search session using a test query and no personal/payment information.
 2. Start recording before loading the result URL, wait for results, scroll enough to trigger any pagination, then stop recording.
-3. Export the HAR and place it in a gitignored `research/har/` directory.
+3. Export the HAR outside the repository or place it in a gitignored `research/har/` directory.
 4. Sanitize it immediately: remove cookies, authorization headers, device/session identifiers, client hints that identify a user, and any personal data before creating fixtures or committing anything.
 5. Identify `fetch`/XHR responses containing arrays of properties, availability, prices, coordinates, and deeplinks.
 6. Save small redacted response fixtures and write a parser for those exact shapes.
@@ -252,9 +255,9 @@ Understand the search request shape, pagination, property identity, price breakd
 
 **Automate Hopper fetching** if an ordinary captured request can be replayed locally without defeating controls and is stable enough to save time.
 
-**Use manual HAR import** if requests depend on short-lived session state or change occasionally. This is acceptable for a personal tool and may be the best cost/reliability tradeoff.
+**Use a browser bridge** if requests depend on short-lived session state. The user should still search from Staylens; the bridge is an implementation detail.
 
-**Switch sources** if parsing/replay becomes more work than the improved ranking saves. The ranking tool should accept normalized JSON/CSV so Hopper is never the only possible input.
+**Switch sources** if browser-connected fetching becomes more work than the improved ranking saves. The ranking engine accepts normalized offers so Hopper is never the only possible input.
 
 ## Property identity resolution
 
@@ -297,7 +300,8 @@ Manually verify the first 25–50 matches, then grow the labeled set naturally a
 
 ```text
 Local web app
-  -> HAR upload / Hopper adapter
+  -> search form
+  -> browser bridge -> Hopper lodging response
   -> normalized offers
   -> SQLite property + Tripadvisor cache
   -> candidate geospatial filter
@@ -356,7 +360,7 @@ Because the app is local, accounts and anonymous sessions are unnecessary. Keep 
 ## Search pipeline and latency budget
 
 1. Validate query and resolve destination/places.
-2. Parse an uploaded HAR or run the optional local Hopper adapter.
+2. Ask the browser bridge to load or issue the Hopper search.
 3. Normalize and deduplicate available offers; choose a representative offer per property while retaining alternatives.
 4. Join to canonical properties and Tripadvisor snapshots.
 5. Apply hard filters and a cheap geospatial candidate pass.
@@ -370,7 +374,7 @@ There is no need for a strict multi-user latency target. Aim for a useful result
 ## API sketch
 
 ```text
-POST /api/imports/har
+POST /api/hopper/search              # local browser bridge transport
 POST /api/searches
 GET  /api/searches/{id}/results?cursor=...
 POST /api/searches/{id}/places
@@ -384,19 +388,19 @@ The search response should include component scores, explanation text, data fres
 
 ## Delivery plan
 
-### Phase 0 — inspect one real search (a few hours)
+### Phase 0 — inspect one real search (complete)
 
 - Record the Rome Hopper search as a HAR and keep the original gitignored.
 - Find the response(s) containing properties and offers.
 - Create a small sanitized fixture with 10–20 hotels.
 - Write down the exact fields available: IDs, names, coordinates, images, total/nightly prices, taxes/fees, room/rate conditions, pagination, and URLs.
 
-**Exit gate:** we can extract a normalized list of real hotels and prices from the provided search.
+**Exit gate:** complete. The lodging endpoint, pagination fields, price shape, coordinates, and embedded Tripadvisor data are identified.
 
 ### Phase 1 — useful ranking script (1–3 days)
 
-- Write the HAR parser and normalized `PropertyOffer` schema.
-- Add a local CSV/JSON file for Tripadvisor rating and review count.
+- Write the Hopper response parser and normalized `PropertyOffer` schema.
+- Use Tripadvisor rating and review count already embedded in Hopper's lodging response.
 - Implement Bayesian rating confidence, popularity, price score, hard filters, and a readable ranked table.
 - Manually verify the top 10 against Hopper and Tripadvisor.
 
@@ -404,7 +408,7 @@ The search response should include component scores, explanation text, data fres
 
 ### Phase 2 — local web interface (3–7 days)
 
-- Add drag-and-drop HAR import.
+- Add a local browser bridge for automatic Hopper searches.
 - Build filters, ranked cards, score explanations, and compare view.
 - Add itinerary place input and a map.
 - Integrate walking/transit route matrices with caching and a quota cap.
@@ -415,10 +419,8 @@ The search response should include component scores, explanation text, data fres
 
 ### Phase 3 — convenience automation (optional)
 
-- Test whether the captured Hopper search request can be safely replayed.
-- If stable, add a local search form and automatic refresh.
-- If brittle, keep HAR import and improve the capture/import instructions instead.
-- Add Tripadvisor API enrichment only if manual cache updates are burdensome.
+- Attempt same-origin requests through the bridge to avoid waiting for Hopper's result UI.
+- Add Tripadvisor API enrichment only if Hopper stops including the needed review signals.
 - Add saved searches, ranking presets, or more cities only when personally useful.
 
 ## Testing strategy
@@ -452,21 +454,21 @@ The search response should include component scores, explanation text, data fres
 
 This does not need growth or conversion metrics. It succeeds if:
 
-- Importing a Hopper search takes less than a minute.
+- Starting a Hopper search from Staylens takes less than a minute and requires no file handling.
 - The top results feel materially better than Hopper's default order.
 - Tripadvisor matching is correct; uncertain matches are visible and fixable.
 - Whole-stay price and fee completeness are clear.
 - Itinerary travel-time calculations change decisions in a useful way.
-- A stale/broken Hopper integration is recoverable by capturing a new HAR instead of rewriting the app.
+- A stale/broken Hopper integration is diagnosable with a fresh local HAR without exposing it or changing the product workflow.
 - Route/API cost remains negligible for personal usage.
 
 ## Major risks and mitigations
 
 | Risk | Why it matters | Mitigation |
 |---|---|---|
-| Undocumented Hopper access | Endpoints can change or session state can expire | Make HAR import the stable baseline; isolate parsing in a versioned adapter |
+| Undocumented Hopper access | Endpoints can change or session state can expire | Keep the parser versioned and the transport in a replaceable browser bridge |
 | Sensitive HAR contents | HARs can contain cookies, tokens, and identifying headers | Gitignore raw captures, sanitize fixtures, never upload them, provide a sanitizer command |
-| Tripadvisor enrichment breaks | Page structure/API access can change | Use a small local cache and a manual correction path |
+| Tripadvisor enrichment disappears | Hopper may stop returning review signals | Add the official Tripadvisor API or a small manual cache only if needed |
 | Incorrect property matching | Shows another property's reputation and destroys trust | Confidence thresholds, manual review, precision-first suppression |
 | Incomplete or stale pricing | Makes rankings misleading | Rank whole-stay totals, label completeness, refresh before handoff |
 | Route API cost/latency | Hotel × place matrices grow quickly | Geographic pre-filter, batching, time-bucket cache, quota limits |
@@ -478,18 +480,17 @@ This does not need growth or conversion metrics. It succeeds if:
 
 The current recommendation is shown first for each question.
 
-1. **Operating mode:** is manually exporting a HAR for each search acceptable, or must the app run Hopper searches automatically? Start with HAR import.
-2. **Interface:** should the first useful version be a local webpage or is a CLI-generated HTML report acceptable? A local webpage is nicer; a report is faster.
-3. **Tripadvisor input:** is manually confirming/updating a small cache acceptable, or should we integrate its official API immediately? Start manually.
+1. **Browser bridge:** should it be a small Chrome extension or a browser process controlled by the local app? Prefer the extension because it can reuse the user's ordinary Hopper session.
+2. **Interface:** keep the local webpage as the primary search and ranking surface.
+3. **Tripadvisor input:** start with the rating and review count Hopper already returns; add direct Tripadvisor access only if needed later.
 4. **Location model:** prioritize transit and walking, or include driving from day one? Urban transit/walking is the sharper differentiator.
 5. **Ranking controls:** presets plus advanced weights, or only a single opinionated rank? Presets make experimentation easier without much complexity.
 6. **Price promise:** require tax-and-fee-inclusive totals, or allow incomplete prices with labels? Prefer complete totals and visibly penalize incomplete ones.
 
 ## Immediate next actions
 
-1. Capture the supplied Rome search as a HAR and place it in `research/har/` (gitignored).
-2. Inspect it together, sanitize a small fixture, and identify the result/offer requests.
-3. Define the canonical `PropertyOffer` schema from that real payload.
-4. Build the parser and a CLI/HTML ranking report before the full interface.
-5. Add Tripadvisor rating/review count for the top results and validate entity matching.
-6. Add itinerary transit/walking time after the basic ranking proves useful.
+1. Build the local browser bridge around the discovered lodging endpoint.
+2. Pass Hopper lodging responses to the normalized `PropertyOffer` parser.
+3. Paginate until `nextPageToken` is absent or a sensible personal-use cap is reached.
+4. Rank using Hopper's embedded Tripadvisor rating/review count and total prices.
+5. Add itinerary transit/walking time after the automatic search flow works.
