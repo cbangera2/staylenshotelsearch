@@ -1,6 +1,14 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
+import {
+  amenityFilterDefinitions,
+  emptyHotelFilters,
+  filterHotels,
+  hotelMatchesAmenity,
+  paginateHotels,
+  type AmenityFilterKey,
+} from '../domain/filtering'
 import type { HotelOffer, RankingWeights } from '../domain/hotel'
 import { rankHotels } from '../domain/ranking'
 import type { HopperSearchQuery } from '../integrations/hopper'
@@ -18,22 +26,6 @@ const weightOptions: Array<{
   { key: 'location', label: 'Trip location', hint: 'Travel time to your places' },
 ]
 
-type HotelFilters = {
-  maxTotalPrice?: number
-  minTripadvisorRating?: number
-  minReviewCount?: number
-  minStars?: number
-  freeCancellation: boolean
-  freeWifi: boolean
-  breakfast: boolean
-}
-
-const emptyFilters: HotelFilters = {
-  freeCancellation: false,
-  freeWifi: false,
-  breakfast: false,
-}
-
 function formatMoney(amount?: number, currency = 'USD') {
   if (amount === undefined) return 'Price unavailable'
   return new Intl.NumberFormat('en-US', {
@@ -41,6 +33,23 @@ function formatMoney(amount?: number, currency = 'USD') {
     currency,
     maximumFractionDigits: 0,
   }).format(amount)
+}
+
+function getPaginationItems(currentPage: number, totalPages: number) {
+  if (totalPages <= 7) {
+    return Array.from({ length: totalPages }, (_, index) => index + 1)
+  }
+
+  const pages = new Set([1, totalPages, currentPage - 1, currentPage, currentPage + 1])
+  const sortedPages = [...pages]
+    .filter((page) => page >= 1 && page <= totalPages)
+    .sort((a, b) => a - b)
+  const items: Array<number | 'ellipsis'> = []
+  sortedPages.forEach((page, index) => {
+    if (index > 0 && page - sortedPages[index - 1] > 1) items.push('ellipsis')
+    items.push(page)
+  })
+  return items
 }
 
 type HopperStreamEvent =
@@ -110,40 +119,50 @@ function Home() {
   const [connectorMessage, setConnectorMessage] = useState<string>()
   const [hotels, setHotels] = useState<HotelOffer[]>([])
   const [isSearching, setIsSearching] = useState(false)
-  const [filters, setFilters] = useState<HotelFilters>(emptyFilters)
-  const filteredHotels = useMemo(
-    () =>
-      hotels.filter((hotel) => {
-        if (
-          filters.maxTotalPrice !== undefined &&
-          (hotel.totalPrice?.amount === undefined ||
-            hotel.totalPrice.amount > filters.maxTotalPrice)
-        ) return false
-        if (
-          filters.minTripadvisorRating !== undefined &&
-          (hotel.tripadvisor?.rating === undefined ||
-            hotel.tripadvisor.rating < filters.minTripadvisorRating)
-        ) return false
-        if (
-          filters.minReviewCount !== undefined &&
-          (hotel.tripadvisor?.reviewCount === undefined ||
-            hotel.tripadvisor.reviewCount < filters.minReviewCount)
-        ) return false
-        if (
-          filters.minStars !== undefined &&
-          (hotel.starRating === undefined || hotel.starRating < filters.minStars)
-        ) return false
-        if (filters.freeCancellation && !hotel.freeCancellation) return false
-        if (filters.freeWifi && !hotel.amenities?.includes('freeWifi')) return false
-        if (filters.breakfast && hotel.mealPlan !== 'breakfast') return false
-        return true
-      }),
-    [hotels, filters],
-  )
+  const [filters, setFilters] = useState(() => ({
+    ...emptyHotelFilters,
+    amenities: [...emptyHotelFilters.amenities],
+  }))
+  const [currentPage, setCurrentPage] = useState(1)
+  const [pageSize, setPageSize] = useState(25)
+  const filteredHotels = useMemo(() => filterHotels(hotels, filters), [hotels, filters])
   const rankedHotels = useMemo(
     () => rankHotels(filteredHotels, weights),
     [filteredHotels, weights],
   )
+  const pagination = useMemo(
+    () => paginateHotels(rankedHotels, currentPage, pageSize),
+    [rankedHotels, currentPage, pageSize],
+  )
+  const propertyTypes = useMemo(
+    () => [...new Set(hotels.map(({ propertyType }) => propertyType).filter(Boolean))].sort(),
+    [hotels],
+  ) as string[]
+  const amenityCounts = useMemo(
+    () => Object.fromEntries(
+      amenityFilterDefinitions.map(({ key }) => [
+        key,
+        hotels.filter((hotel) => hotelMatchesAmenity(hotel, key)).length,
+      ]),
+    ) as Record<AmenityFilterKey, number>,
+    [hotels],
+  )
+
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [filters, pageSize])
+
+  useEffect(() => {
+    if (currentPage !== pagination.page) setCurrentPage(pagination.page)
+  }, [currentPage, pagination.page])
+
+  const changePage = (page: number) => {
+    setCurrentPage(page)
+    document.getElementById('results-heading')?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start',
+    })
+  }
 
   return (
     <main className="app-shell">
@@ -193,6 +212,7 @@ function Home() {
                   rooms: Number(form.get('rooms')),
                 }
                 setHotels([])
+                setCurrentPage(1)
                 setIsSearching(true)
                 setConnectorMessage('Opening local Chrome and requesting the first Hopper page…')
                 try {
@@ -259,7 +279,7 @@ function Home() {
               </div>
               {hotels.length > 0 && (
                 <span className="result-count">
-                  {rankedHotels.length} of {hotels.length}
+                  {pagination.start}–{pagination.end} of {rankedHotels.length}
                 </span>
               )}
             </div>
@@ -281,8 +301,27 @@ function Home() {
                 <p>Relax one of the hard filters; the full Hopper result set is still loaded.</p>
               </div>
             ) : (
-              <div className="hotel-list">
-                {rankedHotels.map((hotel) => (
+              <>
+                <div className="results-toolbar">
+                  <span>
+                    {rankedHotels.length === hotels.length
+                      ? `${hotels.length} ranked hotels`
+                      : `${rankedHotels.length} matches from ${hotels.length} hotels`}
+                  </span>
+                  <label>
+                    <span>Results per page</span>
+                    <select
+                      value={pageSize}
+                      onChange={(event) => setPageSize(Number(event.target.value))}
+                    >
+                      <option value="25">25</option>
+                      <option value="50">50</option>
+                      <option value="100">100</option>
+                    </select>
+                  </label>
+                </div>
+                <div className="hotel-list">
+                {pagination.items.map((hotel) => (
                   <article className="hotel-row" key={hotel.id}>
                     <div className="rank-number">{String(hotel.rank).padStart(2, '0')}</div>
                     <div className="hotel-main">
@@ -293,6 +332,8 @@ function Home() {
                           hotel.starRating ? `${hotel.starRating} star` : undefined,
                           hotel.propertyType,
                           hotel.freeCancellation ? 'free cancellation' : undefined,
+                          hotel.payAtCheckIn ? 'pay at property' : undefined,
+                          hotel.amenities?.includes('airConditioning') ? 'air conditioning' : undefined,
                           hotel.amenities?.includes('freeWifi') ? 'free Wi-Fi' : undefined,
                           hotel.mealPlan === 'breakfast' ? 'breakfast' : undefined,
                         ].filter(Boolean).join(' · ')}
@@ -313,7 +354,44 @@ function Home() {
                     </div>
                   </article>
                 ))}
-              </div>
+                </div>
+                {pagination.totalPages > 1 && (
+                  <nav className="pagination" aria-label="Hotel result pages">
+                    <button
+                      type="button"
+                      disabled={pagination.page === 1}
+                      onClick={() => changePage(pagination.page - 1)}
+                    >
+                      Previous
+                    </button>
+                    <div className="pagination-pages">
+                      {getPaginationItems(pagination.page, pagination.totalPages).map((item, index) =>
+                        item === 'ellipsis' ? (
+                          <span className="pagination-ellipsis" key={`ellipsis-${index}`} aria-hidden="true">…</span>
+                        ) : (
+                          <button
+                            className={item === pagination.page ? 'active' : undefined}
+                            type="button"
+                            aria-current={item === pagination.page ? 'page' : undefined}
+                            aria-label={`Page ${item}`}
+                            key={item}
+                            onClick={() => changePage(item)}
+                          >
+                            {item}
+                          </button>
+                        ),
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      disabled={pagination.page === pagination.totalPages}
+                      onClick={() => changePage(pagination.page + 1)}
+                    >
+                      Next
+                    </button>
+                  </nav>
+                )}
+              </>
             )}
           </section>
         </div>
@@ -379,11 +457,28 @@ function Home() {
                   }))}
                 />
               </label>
+              <label className="field filter-wide">
+                <span>Property type</span>
+                <select
+                  value={filters.propertyType ?? ''}
+                  onChange={(event) => setFilters((current) => ({
+                    ...current,
+                    propertyType: event.target.value || undefined,
+                  }))}
+                >
+                  <option value="">Any type</option>
+                  {propertyTypes.map((propertyType) => (
+                    <option value={propertyType} key={propertyType}>
+                      {propertyType.replace(/([A-Z])/g, ' $1')}
+                    </option>
+                  ))}
+                </select>
+              </label>
             </div>
             <div className="checkbox-list">
               {([
                 ['freeCancellation', 'Free cancellation'],
-                ['freeWifi', 'Free Wi-Fi'],
+                ['payAtCheckIn', 'Pay at property'],
                 ['breakfast', 'Breakfast included'],
               ] as const).map(([key, label]) => (
                 <label className="checkbox-filter" key={key}>
@@ -399,7 +494,37 @@ function Home() {
                 </label>
               ))}
             </div>
-            <button className="filter-reset" type="button" onClick={() => setFilters(emptyFilters)}>
+            <fieldset className="amenity-filters">
+              <legend>Amenities from Hopper</legend>
+              <div className="amenity-grid">
+                {amenityFilterDefinitions.map(({ key, label }) => {
+                  const checked = filters.amenities.includes(key)
+                  const count = amenityCounts[key]
+                  return (
+                    <label className="amenity-filter" key={key}>
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        disabled={hotels.length > 0 && count === 0}
+                        onChange={() => setFilters((current) => ({
+                          ...current,
+                          amenities: checked
+                            ? current.amenities.filter((amenity) => amenity !== key)
+                            : [...current.amenities, key],
+                        }))}
+                      />
+                      <span>{label}</span>
+                      {hotels.length > 0 && <small>{count}</small>}
+                    </label>
+                  )
+                })}
+              </div>
+            </fieldset>
+            <button
+              className="filter-reset"
+              type="button"
+              onClick={() => setFilters({ ...emptyHotelFilters, amenities: [] })}
+            >
               Clear filters
             </button>
           </section>

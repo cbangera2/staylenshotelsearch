@@ -410,6 +410,7 @@ The search response should include component scores, explanation text, data fres
 
 - Add a local Chrome-controlled adapter for automatic Hopper searches.
 - Build filters, ranked cards, score explanations, and compare view.
+- Paginate the complete filtered result set and expose Hopper amenity groups with live result counts.
 - Add itinerary place input and a map.
 - Integrate free/open walking and transit routing with local caching.
 - Add a manual property-match correction screen.

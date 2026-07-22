@@ -17,6 +17,8 @@ No extension is required. Start a search in Staylens and it launches a dedicated
 
 The dedicated profile is stored under gitignored `data/chrome-profile/`. Staylens normalizes prices, Tripadvisor signals, stars, amenities, meal plans, and cancellation flags for local filtering and ranking. It does not persist captured request headers, page-view identifiers, advertising identifiers, or opaque booking tokens.
 
+The result interface paginates the complete ranked set at 25, 50, or 100 hotels per page. Hard filters include price, Tripadvisor score and review count, stars, property type, cancellation/payment conditions, breakfast, and grouped Hopper amenities such as air conditioning, Wi-Fi, parking, pools, fitness, pets, spa, kitchen, laundry, restaurants, and accessibility.
+
 ## Verify
 
 ```bash
