@@ -1,7 +1,12 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 
-import type { RankingWeights } from '../domain/hotel'
+import type { HotelOffer, RankingWeights } from '../domain/hotel'
+import { rankHotels } from '../domain/ranking'
+import {
+  buildHopperSearchUrl,
+  type HopperSearchQuery,
+} from '../integrations/hopper'
 
 export const Route = createFileRoute('/')({ component: Home })
 
@@ -16,6 +21,31 @@ const weightOptions: Array<{
   { key: 'location', label: 'Trip location', hint: 'Travel time to your places' },
 ]
 
+function formatMoney(amount?: number, currency = 'USD') {
+  if (amount === undefined) return 'Price unavailable'
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency,
+    maximumFractionDigits: 0,
+  }).format(amount)
+}
+
+async function waitForHopperCapture(after: number) {
+  for (let attempt = 0; attempt < 75; attempt += 1) {
+    const response = await fetch(`/api/hopper-capture?after=${after}`)
+    const data = (await response.json()) as {
+      capture?: { page?: { hotels?: HotelOffer[] } } | null
+    }
+    const hotels = data.capture?.page?.hotels
+    if (hotels?.length) return hotels
+    await new Promise((resolve) => window.setTimeout(resolve, 800))
+  }
+
+  throw new Error(
+    'No Hopper result arrived. Make sure the Staylens Hopper Bridge extension is loaded, then try again.',
+  )
+}
+
 function Home() {
   const [weights, setWeights] = useState<RankingWeights>({
     quality: 40,
@@ -24,6 +54,12 @@ function Home() {
     location: 20,
   })
   const [connectorMessage, setConnectorMessage] = useState<string>()
+  const [hotels, setHotels] = useState<HotelOffer[]>([])
+  const [isSearching, setIsSearching] = useState(false)
+  const rankedHotels = useMemo(
+    () => rankHotels(hotels, weights),
+    [hotels, weights],
+  )
 
   return (
     <main className="app-shell">
@@ -61,16 +97,49 @@ function Home() {
 
             <form
               className="hotel-search-form"
-              onSubmit={(event) => {
+              onSubmit={async (event) => {
                 event.preventDefault()
-                setConnectorMessage(
-                  'The search screen is ready. One local Hopper capture is still needed to map the private request contract before this button can fetch live results.',
+                const form = new FormData(event.currentTarget)
+                const query: HopperSearchQuery = {
+                  locationLabel: String(form.get('destination')),
+                  placeId: 'ChIJu46S-ZZhLxMROG5lkwZ3D7k',
+                  checkIn: String(form.get('checkIn')),
+                  checkOut: String(form.get('checkOut')),
+                  adults: Number(form.get('adults')),
+                  rooms: Number(form.get('rooms')),
+                }
+                const searchStartedAt = Date.now()
+                const hopperWindow = window.open(
+                  buildHopperSearchUrl(query),
+                  '_blank',
+                  'noopener,noreferrer',
                 )
+                if (!hopperWindow) {
+                  setConnectorMessage('Your browser blocked the Hopper tab. Allow popups and try again.')
+                  return
+                }
+
+                setHotels([])
+                setIsSearching(true)
+                setConnectorMessage('Hopper is searching in the new tab. Waiting for its first result page…')
+                try {
+                  const nextHotels = await waitForHopperCapture(searchStartedAt)
+                  setHotels(nextHotels)
+                  setConnectorMessage(
+                    `Received ${nextHotels.length} hotels. More results are combined as Hopper loads additional pages.`,
+                  )
+                } catch (error) {
+                  setConnectorMessage(
+                    error instanceof Error ? error.message : 'The browser bridge did not respond.',
+                  )
+                } finally {
+                  setIsSearching(false)
+                }
               }}
             >
               <label className="field destination-field">
                 <span>Destination</span>
-                <input name="destination" defaultValue="Rome, Italy" autoComplete="off" />
+                <input name="destination" defaultValue="Rome, Italy" readOnly />
               </label>
               <label className="field">
                 <span>Check in</span>
@@ -88,8 +157,8 @@ function Home() {
                 <span>Rooms</span>
                 <input name="rooms" type="number" min="1" max="8" defaultValue="1" />
               </label>
-              <button className="primary-button" type="submit">
-                Search Hopper <span aria-hidden="true">→</span>
+              <button className="primary-button" type="submit" disabled={isSearching}>
+                {isSearching ? 'Waiting for Hopper…' : 'Search Hopper'} <span aria-hidden="true">→</span>
               </button>
             </form>
             {connectorMessage && (
@@ -106,19 +175,43 @@ function Home() {
               </div>
             </div>
 
-            <div className="empty-state">
-              <div className="empty-orbit" aria-hidden="true"><span>1</span><span>2</span><span>3</span></div>
-              <h3>Live results will land here.</h3>
-              <p>
-                After the one-time Hopper request mapping is complete, searches
-                will run directly from this screen. No HAR upload belongs in the product.
-              </p>
-              <ol>
-                <li><span>1</span> Fetch Hopper inventory</li>
-                <li><span>2</span> Join Tripadvisor signals</li>
-                <li><span>3</span> Rank for your itinerary</li>
-              </ol>
-            </div>
+            {rankedHotels.length === 0 ? (
+              <div className="empty-state">
+                <div className="empty-orbit" aria-hidden="true"><span>1</span><span>2</span><span>3</span></div>
+                <h3>Live results will land here.</h3>
+                <p>Staylens opens Hopper, observes its lodging response through the local browser bridge, and ranks the normalized results here.</p>
+                <ol>
+                  <li><span>1</span> Fetch Hopper inventory</li>
+                  <li><span>2</span> Use Tripadvisor signals</li>
+                  <li><span>3</span> Rank for your itinerary</li>
+                </ol>
+              </div>
+            ) : (
+              <div className="hotel-list">
+                {rankedHotels.slice(0, 30).map((hotel) => (
+                  <article className="hotel-row" key={hotel.id}>
+                    <div className="rank-number">{String(hotel.rank).padStart(2, '0')}</div>
+                    <div className="hotel-main">
+                      <h3>{hotel.name}</h3>
+                      <p>{hotel.reasons.join(' · ')}</p>
+                      {hotel.tripadvisor && (
+                        <span className="source-url">
+                          Tripadvisor {hotel.tripadvisor.rating.toFixed(1)} · {hotel.tripadvisor.reviewCount.toLocaleString()} reviews
+                        </span>
+                      )}
+                    </div>
+                    <div className="hotel-score">
+                      <strong>{hotel.score}</strong>
+                      <span>match</span>
+                    </div>
+                    <div className="hotel-price">
+                      <strong>{formatMoney(hotel.totalPrice?.amount, hotel.totalPrice?.currency)}</strong>
+                      <span>{hotel.totalPrice ? 'captured total' : 'inspect source'}</span>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
           </section>
         </div>
 
@@ -126,7 +219,7 @@ function Home() {
           <section className="panel priorities-panel" aria-labelledby="priorities-heading">
             <p className="section-kicker">Ranking recipe</p>
             <h2 id="priorities-heading">What matters?</h2>
-            <p className="aside-copy">Adjust the mix. Scores will recalculate instantly and remain explainable.</p>
+            <p className="aside-copy">Adjust the mix. Scores recalculate instantly and remain explainable.</p>
 
             <div className="weight-list">
               {weightOptions.map((option) => (
@@ -163,14 +256,14 @@ function Home() {
           </section>
 
           <section className="tip-card">
-            <span className="tip-label">How it will work</span>
-            <p>Search once here. Staylens calls Hopper locally, enriches the hotels, and returns its own independent order.</p>
+            <span className="tip-label">How it works</span>
+            <p>Search once here. Hopper loads in your normal browser session and the local bridge returns only normalized hotel data.</p>
           </section>
 
           <section className="endpoint-card">
             <span className="tip-label">Connector status</span>
-            <strong>Awaiting one research capture</strong>
-            <code>HAR stays local and outside Git</code>
+            <strong>Browser bridge ready to install</strong>
+            <code>extension/ · no HAR upload</code>
           </section>
         </aside>
       </section>

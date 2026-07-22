@@ -4,6 +4,7 @@ import {
   buildHopperRequestBody,
   buildHopperSearchUrl,
   parseHopperSearchResponse,
+  parseHopperInitialRequest,
   type HopperSearchQuery,
 } from './hopper'
 
@@ -40,6 +41,21 @@ describe('Hopper request mapping', () => {
     expect(url.hostname).toBe('hopper.com')
     expect(url.searchParams.get('location')).toBe('rome-place-id')
     expect(url.searchParams.get('checkInDate')).toBe('2026-08-18')
+  })
+
+  it('recovers the safe search query from a captured initial request', () => {
+    const body = buildHopperRequestBody(query, {
+      advertisingId: 'do-not-persist',
+      pageViewId: 'do-not-persist',
+    })
+
+    expect(parseHopperInitialRequest(body)).toMatchObject({
+      placeId: 'rome-place-id',
+      checkIn: '2026-08-18',
+      checkOut: '2026-08-19',
+      adults: 2,
+      rooms: 1,
+    })
   })
 })
 
@@ -80,4 +96,3 @@ describe('Hopper response mapping', () => {
     expect(page.nextPageToken).toBe('next-page')
   })
 })
-

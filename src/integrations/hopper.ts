@@ -19,6 +19,24 @@ export type HopperSearchPage = {
   totalPropertyCount?: number
 }
 
+const initialRequestSchema = z.object({
+  LodgingsRequest: z.literal('InitialLodgingsSearch'),
+  lodgingSelection: z.object({
+    LodgingSelection: z.literal('GooglePlace'),
+    placeId: z.string(),
+  }),
+  stayDates: z.object({
+    from: z.string(),
+    until: z.string(),
+  }),
+  roomsSelection: z.object({ numberOfRooms: z.number().int().positive() }),
+  guestsSelection: z.object({
+    adults: z.number().int().positive(),
+    children: z.array(z.number()).optional(),
+    pets: z.number().int().nonnegative().optional(),
+  }),
+})
+
 const fiatSchema = z.object({
   currencyCode: z.string(),
   value: z.number(),
@@ -128,6 +146,21 @@ export function buildHopperSearchUrl(query: HopperSearchQuery) {
   })
 
   return `https://hopper.com/stays/availability?${params.toString()}`
+}
+
+export function parseHopperInitialRequest(input: unknown): HopperSearchQuery {
+  const request = initialRequestSchema.parse(input)
+
+  return {
+    placeId: request.lodgingSelection.placeId,
+    locationLabel: '',
+    checkIn: request.stayDates.from,
+    checkOut: request.stayDates.until,
+    adults: request.guestsSelection.adults,
+    rooms: request.roomsSelection.numberOfRooms,
+    children: request.guestsSelection.children ?? [],
+    pets: request.guestsSelection.pets ?? 0,
+  }
 }
 
 export function parseHopperSearchResponse(
